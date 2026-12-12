@@ -1,6 +1,7 @@
 name: StrawTrueAlarm
 options:
   bundleIdPrefix: xyz.wastebase
+  developmentLanguage: zh-Hant
   deploymentTarget:
     iOS: "17.0"
 packages:
@@ -24,8 +25,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.5.7"
-        CFBundleVersion: "14"
+        CFBundleShortVersionString: "0.5.8"
+        CFBundleVersion: "15"
+        CFBundleDevelopmentRegion: zh-Hant
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         # Leave empty until real, maintainer-owned payment URLs are configured.
@@ -64,8 +66,9 @@ targets:
       path: AlarmActivity/Info.plist
       properties:
         CFBundleDisplayName: StrawAlarmActivity
-        CFBundleShortVersionString: "0.5.7"
-        CFBundleVersion: "14"
+        CFBundleShortVersionString: "0.5.8"
+        CFBundleVersion: "15"
+        CFBundleDevelopmentRegion: zh-Hant
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
