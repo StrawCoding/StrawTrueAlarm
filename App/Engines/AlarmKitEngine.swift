@@ -5,13 +5,13 @@ import AlarmKit
 import StrawTrueAlarmCore
 
 /// Metadata attached to each alarm. Empty: StrawTrueAlarm identifies its own alarms by UUID.
-@available(iOS 26.0, *)
+@available(iOS 26.1, *)
 struct StrawAlarmMetadata: AlarmMetadata {}
 
 /// iOS 26+ engine backed by the system AlarmKit. Each alarm uses the app's own UUID as its system ID.
 /// Recurrence is re-computed by the scheduler on launch and on foreground, not by AlarmKit.
 /// Unverified against a real device: see docs/MILESTONES.md (M0).
-@available(iOS 26.0, *)
+@available(iOS 26.1, *)
 struct AlarmKitEngine: AlarmEngine {
     let provenance: Provenance = .system
 

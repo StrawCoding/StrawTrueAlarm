@@ -22,7 +22,7 @@ final class AppModel: ObservableObject {
     /// Selects the system engine for this OS. Both options are system-backed; there is no mock in the app.
     nonisolated static func makeEngine() -> AlarmEngine {
         #if canImport(AlarmKit)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.1, *) {
             return AlarmKitEngine()
         }
         #endif
@@ -31,7 +31,7 @@ final class AppModel: ObservableObject {
 
     nonisolated static var engineLabel: String {
         #if canImport(AlarmKit)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.1, *) {
             return "AlarmKit（系統鬧鐘）"
         }
         #endif
