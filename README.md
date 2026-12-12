@@ -2,6 +2,9 @@
 
 原生 SwiftUI iOS 鬧鐘，以 IPA 側載安裝。iOS 26.1+ 使用 AlarmKit，較舊版本使用本機通知後備。
 
+## v0.5.5
+- 拆分 SwiftUI 鬧鐘首頁與確認對話框，降低型別推斷複雜度，修正先前 CI 編譯逾時；保留 v0.5.4 稍後提醒功能。
+
 ## v0.5.4
 - 每筆鬧鐘可選稍後提醒，預設開啟，固定 5 分鐘。AlarmKit 使用 postAlert 300 秒與原生 countdown action；不依賴 App 計時器。
 - 新增 AlarmActivity Widget Extension，支援鎖定畫面與動態島倒數；側載時須保留此 extension，可能額外占用 App ID。iOS 17–25 通知後備不提供原生稍後提醒。

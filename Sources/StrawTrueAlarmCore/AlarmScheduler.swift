@@ -59,8 +59,13 @@ public actor AlarmScheduler {
            try await engine.canRefreshConfiguration(systemID: id),
            let next = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar),
            next.timeIntervalSince(now()) > 60 {
-            do { return try await apply(alarm) }
-            catch {
+            do {
+                let result = try await apply(alarm)
+                guard result.outcome.matchesDesired else {
+                    throw AlarmEngineError.scheduleFailed("無法確認稍後提醒設定。")
+                }
+                return result
+            } catch {
                 let originalError = error
                 // Best-effort restore the previous native configuration if replacement fails.
                 var previous = alarm

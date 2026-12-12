@@ -59,6 +59,65 @@ struct AlarmCollectionView: View {
     private var groupAlarms: [AlarmSpec] { model.alarms.filter { $0.group == group } }
 
     var body: some View {
+        managedAlerts
+    }
+
+    private var navigationContent: some View {
+        scrollContent
+        .background(AlarmTheme.background)
+        .sensoryFeedback(.selection, trigger: selected)
+        .navigationTitle(group ?? "鬧鐘")
+        .searchable(text: $search, prompt: "搜尋鬧鐘或群組")
+        .refreshable { await model.reconcile() }
+        .toolbar { collectionToolbar }
+        .safeAreaInset(edge: .bottom) { selectionBar }
+    }
+
+    private var shutdownContent: some View {
+        navigationContent
+        .confirmationDialog("關閉鬧鐘", isPresented: Binding(get: { shutdown != nil }, set: { if !$0 { shutdown = nil } }), titleVisibility: .visible, presenting: shutdown) { request in
+            if request.canKeep {
+                Button("停止當次響鈴，保留後續排程") { Task { await model.keepRecurringAlarms(request.ids) } }
+            }
+            Button("永久關閉", role: .destructive) { Task { await model.setAlarms(request.ids, enabled: false) } }
+            Button("取消", role: .cancel) {}
+        } message: { request in
+            Text(request.includesOneTime ? "保留後續只處理重複鬧鐘，單次鬧鐘維持原設定。永久關閉將停用所選鬧鐘。" : "若正在響鈴，可停止當次並保留後續週期。尚未響鈴的鬧鐘會維持原排程，無法事先略過一次。")
+        }
+    }
+
+    private var managedAlerts: some View {
+        shutdownContent
+        .sheet(item: $editor) { item in AlarmEditView(alarm: item.alarm, isNew: item.isNew) }
+        .sheet(isPresented: $moving) {
+            GroupMoveSheet(ids: selected) {
+                moving = false; selecting = false; selected.removeAll()
+            }
+        }
+        .alert("新增群組", isPresented: $createEmpty) {
+            TextField("群組名稱", text: $newName)
+            Button("取消", role: .cancel) {}
+            Button("建立") { _ = model.moveAlarms([], to: newName, create: true) }
+        }
+        .alert("重新命名群組", isPresented: $rename) {
+            TextField("群組名稱", text: $newName)
+            Button("取消", role: .cancel) {}
+            Button("儲存") { if let group, model.renameGroup(group, to: newName) { dismiss() } }
+        }
+        .alert("移除群組？", isPresented: $removing) {
+            Button("取消", role: .cancel) {}
+            Button("移除", role: .destructive) { if let group { model.removeGroup(group); if !model.groups.contains(group) { dismiss() } } }
+        } message: { Text("鬧鐘會移回首頁，不會刪除或停用。") }
+        .alert("刪除鬧鐘？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("取消", role: .cancel) { pendingDelete = nil }
+            Button("刪除", role: .destructive) {
+                if let alarm = pendingDelete { Task { await model.delete(alarm) } }
+                pendingDelete = nil
+            }
+        }
+    }
+
+    private var scrollContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if group == nil && !selecting { hero }
@@ -66,37 +125,53 @@ struct AlarmCollectionView: View {
                 Picker("篩選", selection: $filter) {
                     ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
-                if !folders.isEmpty {
-                    Text("群組").font(.headline)
-                    LazyVStack(spacing: 10) {
-                        ForEach(folders, id: \.self) { folder in folderCard(folder) }
-                    }
-                }
-                if selecting {
-                    HStack {
-                        Text("已選取 \(selected.count) 筆").font(.subheadline.weight(.medium))
-                        Spacer()
-                        Button("全選顯示項目") { selected.formUnion(visible.map(\.id)) }.font(.subheadline)
-                    }
-                } else if group == nil && !visible.isEmpty { Text("鬧鐘").font(.headline) }
-                if visible.isEmpty && folders.isEmpty {
-                    ContentUnavailableView("沒有鬧鐘", systemImage: "alarm", description: Text("點右上角＋新增鬧鐘，或調整篩選。"))
-                } else {
-                    LazyVStack(spacing: 10) {
-                        ForEach(visible) { alarm in alarmCard(alarm) }
-                    }
-                }
+                folderSection
+                selectionHeader
+                alarmSection
                 if model.messageIsError, let message = model.message {
                     Label(message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                 }
             }.padding(16)
         }
-        .background(AlarmTheme.background)
-        .sensoryFeedback(.selection, trigger: selected)
-        .navigationTitle(group ?? "鬧鐘")
-        .searchable(text: $search, prompt: "搜尋鬧鐘或群組")
-        .refreshable { await model.reconcile() }
-        .toolbar {
+    }
+
+    @ViewBuilder
+    private var folderSection: some View {
+        if !folders.isEmpty {
+            Text("群組").font(.headline)
+            LazyVStack(spacing: 10) {
+                ForEach(folders, id: \.self) { folder in folderCard(folder) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var selectionHeader: some View {
+        if selecting {
+            HStack {
+                Text("已選取 \(selected.count) 筆").font(.subheadline.weight(.medium))
+                Spacer()
+                Button("全選顯示項目") { selected.formUnion(visible.map(\.id)) }
+                    .font(.subheadline)
+            }
+        } else if group == nil && !visible.isEmpty {
+            Text("鬧鐘").font(.headline)
+        }
+    }
+
+    @ViewBuilder
+    private var alarmSection: some View {
+        if visible.isEmpty && folders.isEmpty {
+            ContentUnavailableView("沒有鬧鐘", systemImage: "alarm", description: Text("點右上角＋新增鬧鐘，或調整篩選。"))
+        } else {
+            LazyVStack(spacing: 10) {
+                ForEach(visible) { alarm in alarmCard(alarm) }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var collectionToolbar: some ToolbarContent {
             ToolbarItem(placement: .topBarLeading) {
                 if selecting {
                     Button("完成") { selecting = false; selected.removeAll() }
@@ -127,7 +202,9 @@ struct AlarmCollectionView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+
+    @ViewBuilder
+    private var selectionBar: some View {
             if selecting {
                 HStack {
                     Button { moving = true } label: { Label("移至群組", systemImage: "folder") }.buttonStyle(.borderedProminent)
@@ -137,43 +214,6 @@ struct AlarmCollectionView: View {
                 }.disabled(selected.isEmpty || model.isBusy).padding(12).background(.regularMaterial)
             }
         }
-        .confirmationDialog("關閉鬧鐘", isPresented: Binding(get: { shutdown != nil }, set: { if !$0 { shutdown = nil } }), titleVisibility: .visible, presenting: shutdown) { request in
-            if request.canKeep {
-                Button("停止當次響鈴，保留後續排程") { Task { await model.keepRecurringAlarms(request.ids) } }
-            }
-            Button("永久關閉", role: .destructive) { Task { await model.setAlarms(request.ids, enabled: false) } }
-            Button("取消", role: .cancel) {}
-        } message: { request in
-            Text(request.includesOneTime ? "保留後續只處理重複鬧鐘，單次鬧鐘維持原設定。永久關閉將停用所選鬧鐘。" : "若正在響鈴，可停止當次並保留後續週期。尚未響鈴的鬧鐘會維持原排程，無法事先略過一次。")
-        }
-        .sheet(item: $editor) { item in AlarmEditView(alarm: item.alarm, isNew: item.isNew) }
-        .sheet(isPresented: $moving) {
-            GroupMoveSheet(ids: selected) {
-                moving = false; selecting = false; selected.removeAll()
-            }
-        }
-        .alert("新增群組", isPresented: $createEmpty) {
-            TextField("群組名稱", text: $newName)
-            Button("取消", role: .cancel) {}
-            Button("建立") { _ = model.moveAlarms([], to: newName, create: true) }
-        }
-        .alert("重新命名群組", isPresented: $rename) {
-            TextField("群組名稱", text: $newName)
-            Button("取消", role: .cancel) {}
-            Button("儲存") { if let group, model.renameGroup(group, to: newName) { dismiss() } }
-        }
-        .alert("移除群組？", isPresented: $removing) {
-            Button("取消", role: .cancel) {}
-            Button("移除", role: .destructive) { if let group { model.removeGroup(group); if !model.groups.contains(group) { dismiss() } } }
-        } message: { Text("鬧鐘會移回首頁，不會刪除或停用。") }
-        .alert("刪除鬧鐘？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
-            Button("取消", role: .cancel) { pendingDelete = nil }
-            Button("刪除", role: .destructive) {
-                if let alarm = pendingDelete { Task { await model.delete(alarm) } }
-                pendingDelete = nil
-            }
-        }
-    }
 
     private var hero: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in

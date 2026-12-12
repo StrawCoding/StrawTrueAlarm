@@ -49,9 +49,7 @@ struct StrawAlarmActivity: Widget {
             Text(timerInterval: min(countdown.startDate, countdown.fireDate)...countdown.fireDate, countsDown: true)
         case .paused:
             Text("已暫停")
-        case .alert:
-            Text("響鈴")
-        @unknown default:
+        default:
             Text("鬧鐘")
         }
     }
