@@ -11,3 +11,6 @@ App/Info.plist
 build/
 Payload/
 *.ipa
+
+# Deterministic app icon, rendered from design/AppIcon.svg
+App/Assets.xcassets/AppIcon.appiconset/AppIcon.png

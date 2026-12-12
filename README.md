@@ -2,6 +2,11 @@
 
 原生 SwiftUI iOS 鬧鐘，以 IPA 側載安裝。iOS 26.1+ 使用 AlarmKit，較舊版本使用本機通知後備。
 
+## v0.4.1
+- 新增 Ember Clock 原創 App Icon：深石墨底、暖橘色鬧鐘與簡潔指針。
+- 可編輯向量原稿：[`design/AppIcon.svg`](design/AppIcon.svg)。本機先安裝 `brew install xcodegen imagemagick`，執行 `python3 scripts/generate-tones.py` 與 `bash scripts/generate-app-icon.sh`，再執行 `xcodegen generate`。
+- CI 產生 1024×1024 無透明度的圖示，並驗證 AppIcon 已編入資源及 Info.plist。
+
 ## v0.4.0
 - 單次鬧鐘可於排程結束後在下次同步自動刪除；保留的鬧鐘停用，再次開啟自動選擇今天或明天同一時間。
 - 精簡首頁、群組、設定，移除快速新增及常態技術診斷資訊；仍保留實際錯誤提示。

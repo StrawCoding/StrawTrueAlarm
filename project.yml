@@ -22,8 +22,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.4.0"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "0.4.1"
+        CFBundleVersion: "6"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -35,6 +35,7 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         CODE_SIGNING_ALLOWED: NO
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # AlarmKit exists only on iOS 26.1+. Weak-link it so the app still launches on iOS 17-25;
         # every AlarmKit call sits behind @available / #available guards.
         OTHER_LDFLAGS: "$(inherited) -weak_framework AlarmKit"
