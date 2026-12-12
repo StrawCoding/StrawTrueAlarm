@@ -59,7 +59,12 @@ final class AppModel: ObservableObject {
     private func performSave(_ edited: AlarmSpec) async -> Bool {
         var desired = edited
         let prior = alarms.first { $0.id == edited.id }
-        if let prior { desired.systemIDs = prior.systemIDs; desired.nativeRecurring = prior.nativeRecurring }
+        if let prior {
+            desired.systemIDs = prior.systemIDs; desired.nativeRecurring = prior.nativeRecurring
+            if !prior.isEnabled && desired.isEnabled && desired.oneTimeDate == prior.oneTimeDate {
+                desired.rearmExpiredOneTime(after: Date(), calendar: .current)
+            }
+        }
         do {
             let (updated, outcome) = try await scheduler.apply(desired)
             guard outcome.matchesDesired else {
@@ -69,7 +74,7 @@ final class AppModel: ObservableObject {
             verified[updated.id] = outcome.scheduledAfterApply
             try store.save(alarms)
             if let group = updated.group, !groups.contains(group) { groups.append(group); persistGroups() }
-            report(updated.isEnabled ? "已確認系統排程" : "已停用")
+            report(updated.isEnabled ? "已啟用" : "已停用")
             return true
         } catch {
             let reason = error.localizedDescription
@@ -156,7 +161,12 @@ final class AppModel: ObservableObject {
                 if alarm.isEnabled {
                     let (updated, outcome) = try await scheduler.reconcile(alarm)
                     verified[alarm.id] = outcome.scheduledAfterApply
-                    if outcome.matchesDesired { upsert(updated) }
+                    if outcome.matchesDesired {
+                        if alarm.deleteAfterFire == true, alarm.oneTimeDate != nil, !updated.isEnabled {
+                            alarms.removeAll { $0.id == alarm.id }
+                            verified.removeValue(forKey: alarm.id)
+                        } else { upsert(updated) }
+                    }
                     else { errors.append("\(alarm.displayName)：系統回讀不符") }
                 } else {
                     let exists = try await scheduler.isScheduled(alarm)
@@ -173,7 +183,7 @@ final class AppModel: ObservableObject {
             catch { errors.append("資料儲存失敗：\(error.localizedDescription)") }
         }
         lastSync = Date()
-        if errors.isEmpty { report("已完成系統排程檢查") }
+        if errors.isEmpty { message = nil; messageIsError = false }
         else { report(errors.joined(separator: "\n"), error: true) }
     }
 

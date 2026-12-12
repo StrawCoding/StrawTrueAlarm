@@ -39,7 +39,10 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/StrawTrueAlarm.app
           test -d "$APP"
-          for tone in sunrise digital bell pulse; do test -s "$APP/sta-$tone.wav"; done
+          for tone in sunrise digital bell pulse; do
+            test -s "$APP/sta-$tone.wav"
+            for gain in 10 20 30 40 50 60 70 80 90; do test -s "$APP/sta-$tone-$gain.wav"; done
+          done
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
           zip -qr StrawTrueAlarm-unsigned.ipa Payload

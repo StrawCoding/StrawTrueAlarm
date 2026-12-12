@@ -4,6 +4,7 @@ import StrawTrueAlarmCore
 
 struct TonePickerView: View {
     @Binding var selection: AlarmTone
+    @Binding var volume: Int?
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVAudioPlayer?
     @State private var previewError: String?
@@ -14,6 +15,7 @@ struct TonePickerView: View {
                     HStack {
                         Button {
                             selection = tone
+                            if tone == .system { volume = nil }
                             stop()
                         } label: {
                             HStack {
@@ -33,10 +35,27 @@ struct TonePickerView: View {
                     }
                 }
             }
+            Section("音量") {
+                Toggle("使用 iOS 音量", isOn: Binding(get: { volume == nil }, set: { useSystem in
+                    stop()
+                    if useSystem { volume = nil }
+                    else if selection != .system { volume = 80 }
+                })).disabled(selection == .system)
+                if let gain = volume, selection != .system {
+                    HStack {
+                        Image(systemName: "speaker.fill")
+                        Slider(value: Binding(get: { Double(gain) }, set: { volume = Int($0); stop() }), in: 10...100, step: 10)
+                        Text("\(gain)%").monospacedDigit().frame(width: 48)
+                    }
+                    Button("試聽目前音量", systemImage: "play.circle") { preview(selection) }
+                }
+                Text(selection == .system ? "系統預設鈴聲只能使用 iOS 音量；選擇內建鈴聲即可自訂相對音量。" : "相對音量可調 10–100%，實際最大音量仍由 iOS 控制。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section {
                 Button("停止試聽", systemImage: "stop.circle") { stop() }
                 if let previewError { Text(previewError).foregroundStyle(.orange).font(.caption) }
-                Text("系統預設音效不提供試聽。自訂內建鈴聲由 App 音訊資源提供；實際響鈴音量由 iOS 管理。").font(.footnote).foregroundStyle(.secondary)
+                Text("系統預設音效不提供試聽。試聽使用所選音訊，播放音量仍受裝置媒體音量影響。").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("鬧鐘鈴聲")
             .onDisappear { stop() }
@@ -45,7 +64,8 @@ struct TonePickerView: View {
     private func preview(_ tone: AlarmTone) {
         stop()
         previewError = nil
-        guard let name = tone.filename, let url = Bundle.main.url(forResource: name, withExtension: nil) else {
+        let spec = AlarmSpec(hour: 0, minute: 0, tone: tone, volumePercent: volume)
+        guard let name = spec.soundFilename, let url = Bundle.main.url(forResource: name, withExtension: nil) else {
             previewError = "找不到鈴聲資源。"; return
         }
         do {

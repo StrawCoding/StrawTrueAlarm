@@ -266,4 +266,36 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertNil(restored.group)
         XCTAssertNil(restored.selectedTone.filename)
     }
+
+    func testRetainedOneTimeRearmsTodayOrTomorrow() throws {
+        let expired = referenceNow.addingTimeInterval(-86400)
+        var alarm = AlarmSpec(hour: 7, minute: 30, isEnabled: false, oneTimeDate: expired)
+        alarm.rearmExpiredOneTime(after: referenceNow, calendar: calendar)
+        let today = try XCTUnwrap(alarm.oneTimeDate)
+        XCTAssertTrue(calendar.isDate(today, inSameDayAs: referenceNow))
+        XCTAssertEqual(calendar.component(.hour, from: today), 7)
+        XCTAssertEqual(calendar.component(.minute, from: today), 30)
+        let later = referenceNow.addingTimeInterval(3*3600)
+        alarm.rearmExpiredOneTime(after: later, calendar: calendar)
+        let tomorrow = try XCTUnwrap(alarm.oneTimeDate)
+        XCTAssertEqual(calendar.component(.day, from: tomorrow), 13)
+        XCTAssertEqual(calendar.component(.hour, from: tomorrow), 7)
+    }
+
+    func testDeleteAfterFireIsNotRearmed() {
+        let expired = referenceNow.addingTimeInterval(-3600)
+        var alarm = AlarmSpec(hour: 7, minute: 30, oneTimeDate: expired, deleteAfterFire: true)
+        alarm.rearmExpiredOneTime(after: referenceNow, calendar: calendar)
+        XCTAssertEqual(alarm.oneTimeDate, expired)
+    }
+
+    func testVolumeAndCompletionSettingsRoundTrip() throws {
+        let alarm = AlarmSpec(hour: 7, minute: 0, tone: .bell, deleteAfterFire: true, volumePercent: 40)
+        let restored = try JSONDecoder().decode(AlarmSpec.self, from: JSONEncoder().encode(alarm))
+        XCTAssertEqual(restored.soundFilename, "sta-bell-40.wav")
+        XCTAssertEqual(restored.deleteAfterFire, true)
+        XCTAssertEqual(restored.effectiveVolume, 40)
+        XCTAssertNil(AlarmSpec(hour: 7, minute: 0, volumePercent: 40).soundFilename)
+        XCTAssertEqual(AlarmSpec(hour: 7, minute: 0, tone: .bell).soundFilename, "sta-bell.wav")
+    }
 }

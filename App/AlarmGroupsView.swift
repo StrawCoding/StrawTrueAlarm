@@ -11,7 +11,7 @@ struct AlarmGroupsView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("依分類集中管理鬧鐘。批量操作逐筆交由系統驗證，失敗項目會列出原因。").font(.footnote).foregroundStyle(.secondary)
+                    Text("依分類一鍵開啟或關閉鬧鐘。").font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(model.groups, id: \.self) { group in groupSection(group) }
                 groupSection(nil)
@@ -47,12 +47,11 @@ struct AlarmGroupsView: View {
     private func groupSection(_ group: String?) -> some View {
         let alarms = model.alarms.filter { $0.group == group }.sorted { $0.timeText < $1.timeText }
         let active = alarms.filter { $0.isEnabled }.count
-        let confirmed = alarms.filter { $0.isEnabled && model.verified[$0.id] == true }.count
         return Section {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(group ?? "未分類").font(.headline)
-                    Text("\(active)/\(alarms.count) 啟用 · \(confirmed) 已確認").font(.caption).foregroundStyle(.secondary)
+                    Text("\(active)/\(alarms.count) 啟用").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let group {
@@ -76,7 +75,7 @@ struct AlarmGroupsView: View {
                         Text(alarm.timeText).monospacedDigit().font(.title3)
                         Text(alarm.displayName).font(.subheadline)
                         Spacer()
-                        Text(alarm.isEnabled ? (model.verified[alarm.id] == true ? "已確認" : "待確認") : "停用")
+                        Text(alarm.isEnabled ? "啟用" : "停用")
                             .font(.caption).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption)
                     }.foregroundStyle(.primary)

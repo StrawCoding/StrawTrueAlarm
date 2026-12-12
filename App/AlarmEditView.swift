@@ -19,7 +19,9 @@ struct AlarmEditView: View {
     init(alarm: AlarmSpec, isNew: Bool) {
         self.isNew = isNew
         _draft = State(initialValue: alarm)
-        let date = alarm.oneTimeDate ?? Calendar.current.date(bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date()
+        var editable = alarm
+        if !alarm.isEnabled { editable.rearmExpiredOneTime(after: Date(), calendar: .current) }
+        let date = editable.oneTimeDate ?? Calendar.current.date(bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date()
         _time = State(initialValue: date)
         _selected = State(initialValue: alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays)
         let mode: Recurrence = alarm.oneTimeDate != nil ? .once : alarm.weekdays.isEmpty || alarm.weekdays.count == 7 ? .daily : alarm.weekdays == Self.workdays ? .weekdays : alarm.weekdays == Self.weekends ? .weekend : .custom
@@ -35,6 +37,9 @@ struct AlarmEditView: View {
                         .frame(maxWidth: .infinity)
                     if recurrence == .once {
                         DatePicker("日期", selection: $time, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                        Toggle("完成後自動刪除", isOn: Binding(get: { draft.deleteAfterFire == true }, set: { draft.deleteAfterFire = $0 }))
+                        Text(draft.deleteAfterFire == true ? "響鈴時間已過且排程結束後，於下次同步移除。" : "完成後保留並停用；再次開啟時使用原時間，日期自動調整為今天或明天。")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Section("重複方式") {
@@ -64,9 +69,14 @@ struct AlarmEditView: View {
                 }
                 Section("鈴聲與分類") {
                     NavigationLink {
-                        TonePickerView(selection: Binding(get: { draft.selectedTone }, set: { draft.tone = $0 }))
+                        TonePickerView(selection: Binding(get: { draft.selectedTone }, set: { draft.tone = $0; if $0 == .system { draft.volumePercent = nil } }), volume: $draft.volumePercent)
                     } label: {
                         LabeledContent("鬧鐘鈴聲", value: draft.selectedTone.title)
+                    }
+                    if let volume = draft.effectiveVolume {
+                        LabeledContent("音量", value: "\(volume)%（相對）")
+                    } else {
+                        LabeledContent("音量", value: "iOS 預設")
                     }
                     Picker("群組", selection: $draft.group) {
                         Text("未分類").tag(String?.none)
@@ -79,8 +89,6 @@ struct AlarmEditView: View {
                     } else {
                         Text(draft.isEnabled ? "請選擇有效的未來時間" : "儲存後不會響鈴").foregroundStyle(.secondary)
                     }
-                    Label(model.isNative ? "由 iOS AlarmKit 管理" : "通知後備，不保證靜音響鈴", systemImage: "info.circle")
-                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) } }
             }
@@ -102,6 +110,7 @@ struct AlarmEditView: View {
         alarm.hour = parts.hour ?? 0
         alarm.minute = parts.minute ?? 0
         alarm.oneTimeDate = recurrence == .once ? Calendar.current.dateInterval(of: .minute, for: time)?.start : nil
+        if recurrence != .once { alarm.deleteAfterFire = nil }
         switch recurrence {
         case .once, .daily: alarm.weekdays = []
         case .weekdays: alarm.weekdays = Self.workdays

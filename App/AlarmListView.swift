@@ -31,7 +31,6 @@ struct AlarmListView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     hero
-                    quickActions
                     HStack {
                         Text("我的鬧鐘").font(.title2.bold())
                         Spacer()
@@ -48,7 +47,7 @@ struct AlarmListView: View {
                             ForEach(visible) { alarm in alarmCard(alarm) }
                         }
                     }
-                    if let message = model.message {
+                    if model.messageIsError, let message = model.message {
                         Label(message, systemImage: model.messageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle")
                             .font(.footnote).foregroundStyle(model.messageIsError ? Color.orange : Color.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,63 +85,26 @@ struct AlarmListView: View {
     }
 
     private var hero: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("下一次響鈴", systemImage: "alarm.fill").font(.subheadline.weight(.semibold))
-                    Spacer()
-                    if model.isBusy { ProgressView().tint(.white) }
-                    else { Image(systemName: "waveform.path").foregroundStyle(.orange) }
-                }.foregroundStyle(.white.opacity(0.8))
+        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+            HStack(spacing: 12) {
+                Image(systemName: "alarm").font(.title2).foregroundStyle(AlarmTheme.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("下一個鬧鐘").font(.caption).foregroundStyle(.secondary)
+                    if let next = model.nextAlarm(after: timeline.date) {
+                        Text(next.date.formatted(.dateTime.weekday().month().day()))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        Text("沒有排程").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
                 if let next = model.nextAlarm(after: timeline.date) {
                     Text(next.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
-                        .font(.system(size: 54, weight: .light, design: .rounded)).monospacedDigit()
-                        .minimumScaleFactor(0.6).lineLimit(1)
-                    Text(next.alarm.displayName + " · " + next.date.formatted(.dateTime.weekday().month().day()))
-                        .font(.subheadline)
-                    let seconds = max(0, Int(next.date.timeIntervalSince(timeline.date)))
-                    Text(String(format: "距離響鈴 %02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
-                } else {
-                    Text("尚無已確認的鬧鐘").font(.title2.bold())
-                    Text("新增鬧鐘或重新同步，確認系統排程。").font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                        .font(.system(size: 32, weight: .light, design: .rounded)).monospacedDigit()
                 }
-                Label(model.isNative ? "系統 AlarmKit" : "通知後備模式", systemImage: "shield")
-                    .font(.caption.weight(.medium)).foregroundStyle(.orange)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(LinearGradient(colors: [Color(red: 0.19, green: 0.20, blue: 0.26), Color(red: 0.08, green: 0.09, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
-        }
-    }
-
-    private var quickActions: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("快速新增").font(.headline)
-            HStack(spacing: 8) {
-                quick("平日起床", icon: "sunrise") {
-                    add(AlarmSpec(hour: 7, minute: 0, weekdays: [.monday,.tuesday,.wednesday,.thursday,.friday], label: "起床"))
-                }
-                quick("週末", icon: "moon.stars") {
-                    add(AlarmSpec(hour: 9, minute: 0, weekdays: [.saturday,.sunday], label: "週末"))
-                }
-                quick("2 分鐘測試", icon: "timer") {
-                    let date = Calendar.current.date(byAdding: .minute, value: 2, to: Date()) ?? Date().addingTimeInterval(120)
-                    let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-                    add(AlarmSpec(hour: parts.hour ?? 0, minute: parts.minute ?? 0, label: "響鈴測試", oneTimeDate: date))
-                }
-            }
-        }
-    }
-    private func quick(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: icon).font(.title2).foregroundStyle(AlarmTheme.accent)
-                Text(title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
-            }.frame(maxWidth: .infinity).padding(.vertical, 14)
+            }.padding(14)
                 .background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(.plain)
+        }
     }
 
     private func alarmCard(_ alarm: AlarmSpec) -> some View {
@@ -154,17 +116,16 @@ struct AlarmListView: View {
                     Text(alarm.timeText).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
                     Text(alarm.displayName + " · " + alarm.repeatText).font(.subheadline).lineLimit(2)
                     Text([alarm.group, alarm.selectedTone.title].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 5) {
-                        Image(systemName: statusIcon(alarm))
-                        Text(statusText(alarm))
-                    }.font(.caption2.weight(.medium)).foregroundStyle(statusColor(alarm))
+                    if alarm.isEnabled && model.verified[alarm.id] == false {
+                        Text("排程失敗").font(.caption).foregroundStyle(.orange)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
             VStack(spacing: 10) {
                 Toggle("啟用 \(alarm.displayName)", isOn: Binding(get: { alarm.isEnabled }, set: { enabled in
                     var edited = alarm
                     edited.isEnabled = enabled
-                    if enabled, let date = edited.oneTimeDate, date <= Date() {
+                    if enabled, let date = edited.oneTimeDate, date <= Date(), edited.deleteAfterFire == true {
                         editor = Editor(alarm: edited, isNew: false)
                     } else { Task { await model.save(edited) } }
                 })).labelsHidden().disabled(model.isBusy)
@@ -176,22 +137,6 @@ struct AlarmListView: View {
                     .accessibilityLabel("鬧鐘選單")
             }
         }.padding(16).background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 20))
-    }
-    private func statusText(_ alarm: AlarmSpec) -> String {
-        if !alarm.isEnabled { return model.verified[alarm.id] == true ? "停用但仍有排程" : "已停用" }
-        switch model.verified[alarm.id] {
-        case true?: return "系統已確認"
-        case false?: return "未找到系統排程"
-        case nil: return "待確認"
-        }
-    }
-    private func statusIcon(_ alarm: AlarmSpec) -> String {
-        if !alarm.isEnabled { return model.verified[alarm.id] == true ? "exclamationmark.triangle" : "minus.circle" }
-        return model.verified[alarm.id] == true ? "checkmark.shield" : "exclamationmark.circle"
-    }
-    private func statusColor(_ alarm: AlarmSpec) -> Color {
-        if !alarm.isEnabled { return model.verified[alarm.id] == true ? .orange : .secondary }
-        return model.verified[alarm.id] == true ? .green : .orange
     }
     private func add(_ alarm: AlarmSpec) { editor = Editor(alarm: alarm, isNew: true) }
 }

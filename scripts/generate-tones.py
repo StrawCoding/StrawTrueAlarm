@@ -26,10 +26,12 @@ for name, notes in patterns.items():
                 envelope *= math.exp(-3*t)
             value = math.sin(2*math.pi*freq*t) + .2*math.sin(4*math.pi*freq*t)
             samples[int(start*RATE)+i] += value*envelope*amplitude
-    path = OUT / f"sta-{name}.wav"
-    with wave.open(str(path), "wb") as audio:
-        audio.setnchannels(1)
-        audio.setsampwidth(2)
-        audio.setframerate(RATE)
-        audio.writeframes(b"".join(struct.pack("<h", int(max(-1,min(1,s))*32767)) for s in samples))
-    print(path.name, path.stat().st_size)
+    for gain in range(10, 101, 10):
+        suffix = "" if gain == 100 else f"-{gain}"
+        path = OUT / f"sta-{name}{suffix}.wav"
+        with wave.open(str(path), "wb") as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(RATE)
+            audio.writeframes(b"".join(struct.pack("<h", int(max(-1,min(1,s))*32767*gain/100)) for s in samples))
+        print(path.name, path.stat().st_size)

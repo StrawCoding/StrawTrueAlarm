@@ -30,6 +30,26 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var tone: AlarmTone? = nil
     public var group: String? = nil
     public var selectedTone: AlarmTone { tone ?? .system }
+    /// Nil/false retains the one-time alarm after its scheduled occurrence expires.
+    public var deleteAfterFire: Bool? = nil
+    /// Relative PCM gain, nil means unchanged iOS volume. Only supported for bundled tones.
+    public var volumePercent: Int? = nil
+    public var effectiveVolume: Int? {
+        guard selectedTone != .system, let volumePercent else { return nil }
+        return min(100, max(10, (volumePercent / 10) * 10))
+    }
+    public var soundFilename: String? {
+        guard let gain = effectiveVolume, gain != 100 else { return selectedTone.filename }
+        return "sta-\(selectedTone.rawValue)-\(gain).wav"
+    }
+
+    /// Rearm an expired, retained single occurrence at the same local clock time.
+    public mutating func rearmExpiredOneTime(after now: Date, calendar: Calendar) {
+        guard let date = oneTimeDate, date <= now, deleteAfterFire != true, isValidTime else { return }
+        oneTimeDate = calendar.nextDate(after: now,
+            matching: DateComponents(hour: hour, minute: minute, second: 0),
+            matchingPolicy: .nextTime)
+    }
 
     public init(
         id: UUID = UUID(),
@@ -41,7 +61,9 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         systemIDs: [String] = [],
         oneTimeDate: Date? = nil,
         tone: AlarmTone? = nil,
-        group: String? = nil
+        group: String? = nil,
+        deleteAfterFire: Bool? = nil,
+        volumePercent: Int? = nil
     ) {
         self.id = id
         self.hour = hour
@@ -53,6 +75,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         self.oneTimeDate = oneTimeDate
         self.tone = tone
         self.group = group
+        self.deleteAfterFire = deleteAfterFire
+        self.volumePercent = volumePercent
     }
 
     public var isValidTime: Bool {
