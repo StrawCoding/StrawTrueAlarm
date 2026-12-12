@@ -24,10 +24,17 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.5.6"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "0.5.7"
+        CFBundleVersion: "14"
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
+        # Leave empty until real, maintainer-owned payment URLs are configured.
+        # Each URL must correspond to the displayed TWD amount.
+        STADonationLinks:
+          "30": ""
+          "60": ""
+          "150": ""
+          "300": ""
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSAlarmKitUsageDescription: "StrawTrueAlarm 使用系統鬧鐘在指定時間響鈴。"
@@ -57,8 +64,8 @@ targets:
       path: AlarmActivity/Info.plist
       properties:
         CFBundleDisplayName: StrawAlarmActivity
-        CFBundleShortVersionString: "0.5.6"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "0.5.7"
+        CFBundleVersion: "14"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -415,4 +415,14 @@ final class AlarmSchedulerTests: XCTestCase {
         let next = try XCTUnwrap(skipped.skippedOccurrence)
         XCTAssertEqual(NextFireCalculator.nextFire(for: skipped, after: referenceNow, calendar: calendar), calendar.date(byAdding: .day, value: 7, to: next))
     }
+
+    func testDonationLinksFailClosedAndOnlyAllowConfiguredAmounts() {
+        XCTAssertNil(SupportConfiguration.destination(for: 60, links: [:]))
+        XCTAssertNil(SupportConfiguration.destination(for: 60, links: ["60": ""]))
+        XCTAssertNil(SupportConfiguration.destination(for: 60, links: ["60": "http://example.com/pay"]))
+        XCTAssertNil(SupportConfiguration.destination(for: 60, links: ["60": "https://user:pass@example.com/pay"]))
+        XCTAssertNil(SupportConfiguration.destination(for: 999, links: ["999": "https://example.com/pay"]))
+        XCTAssertEqual(SupportConfiguration.destination(for: 60, links: ["60": "https://example.com/pay60"])?.absoluteString,
+                       "https://example.com/pay60")
+    }
 }

@@ -16,6 +16,13 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.5.7
+- 設定新增「支持 StrawTrueAlarm」，所有現有功能免費、無廣告、無授權檢查。
+- 支援自願贊助 NT$30、60、150、300（預選 NT$60），僅在對應的正式收款連結設定後顯示可付款選項。
+- 未設定收款時，提供 GitHub Star、問題回報與分享等免費支持方式，不顯示假付款或假成功訊息。
+- 維護者可於 `project.yml` 主 App 的 `info.properties.STADonationLinks` 填入各金額對應的 HTTPS 結帳網址。請先確認收款帳戶、幣別、付款金額及服務條款；不應填入 API 金鑰或秘密。
+- 目前 SideStore 版採外部自願贊助，尚未接入 StoreKit、付款後端或付費功能鎖。正式上架 App Store 前需另行評估付款規範。
+
 ## v0.5.6
 - 真正略過下一次：將略過日的星期自原生週期暫時排除，預先註冊該星期接下來四週的固定響鈴，其他星期維持原生無限週期。
 - 略過後響鈴停止時由 AlarmKit stopIntent 恢復完整週期，App 前景同步亦可恢復。新排程先建立並回讀，再取消舊排程；容量不足時拒絕略過。
