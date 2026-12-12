@@ -25,6 +25,12 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var systemIDs: [String]
     /// Nil for legacy records; true only after native recurrence has been verified.
     public var nativeRecurring: Bool? = nil
+    /// Missing in older records means enabled by default.
+    public var snoozeEnabled: Bool? = nil
+    public var allowsSnooze: Bool { snoozeEnabled ?? true }
+    public var snoozeSeconds: TimeInterval? { allowsSnooze ? 300 : nil }
+    /// Only populated after the native configuration has been registered.
+    public var registeredSnooze: Bool? = nil
     /// Original occurrence to omit; nil means ordinary recurrence.
     public var skippedOccurrence: Date? = nil
     /// Fixed system bridge, retained until ordinary recurrence can safely resume.
@@ -74,7 +80,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         deleteAfterFire: Bool? = nil,
         volumePercent: Int? = nil,
         importedSoundID: UUID? = nil,
-        importedSoundName: String? = nil
+        importedSoundName: String? = nil,
+        snoozeEnabled: Bool? = nil
     ) {
         self.id = id
         self.hour = hour
@@ -90,6 +97,7 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         self.volumePercent = volumePercent
         self.importedSoundID = importedSoundID
         self.importedSoundName = importedSoundName
+        self.snoozeEnabled = snoozeEnabled
     }
 
     public var isValidTime: Bool {

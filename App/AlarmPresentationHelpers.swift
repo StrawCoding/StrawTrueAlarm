@@ -15,7 +15,7 @@ extension AlarmSpec {
     }
     var orderedDays: [Weekday] { [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] }
     func duplicate() -> AlarmSpec {
-        AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, label: label, isEnabled: isEnabled, oneTimeDate: oneTimeDate, tone: tone, group: group, deleteAfterFire: deleteAfterFire, volumePercent: volumePercent, importedSoundID: importedSoundID, importedSoundName: importedSoundName)
+        AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, label: label, isEnabled: isEnabled, oneTimeDate: oneTimeDate, tone: tone, group: group, deleteAfterFire: deleteAfterFire, volumePercent: volumePercent, importedSoundID: importedSoundID, importedSoundName: importedSoundName, snoozeEnabled: snoozeEnabled)
     }
 }
 extension Weekday {

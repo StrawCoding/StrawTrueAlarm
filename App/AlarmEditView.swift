@@ -67,6 +67,12 @@ struct AlarmEditView: View {
                 Section("鬧鐘設定") {
                     TextField("名稱（選填）", text: $draft.label)
                     Toggle("啟用鬧鐘", isOn: $draft.isEnabled)
+                    if model.isNative {
+                        Toggle("稍後提醒", isOn: Binding(get: { draft.allowsSnooze }, set: { draft.snoozeEnabled = $0 }))
+                        if draft.allowsSnooze { LabeledContent("延後時間", value: "5 分鐘") }
+                    } else {
+                        LabeledContent("稍後提醒", value: "此 iOS 版本不支援")
+                    }
                 }
                 Section("鈴聲與分類") {
                     NavigationLink {

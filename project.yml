@@ -18,13 +18,16 @@ targets:
     dependencies:
       - package: StrawTrueAlarmCore
         product: StrawTrueAlarmCore
+      - target: StrawAlarmActivity
+        embed: true
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.5.3"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "0.5.4"
+        CFBundleVersion: "11"
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSAlarmKitUsageDescription: "StrawTrueAlarm 使用系統鬧鐘在指定時間響鈴。"
@@ -39,3 +42,30 @@ targets:
         # AlarmKit exists only on iOS 26.1+. Weak-link it so the app still launches on iOS 17-25;
         # every AlarmKit call sits behind @available / #available guards.
         OTHER_LDFLAGS: "$(inherited) -weak_framework AlarmKit"
+
+  StrawAlarmActivity:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.1"
+    sources:
+      - path: AlarmActivity
+        excludes: [Info.plist]
+    dependencies:
+      - package: StrawTrueAlarmCore
+        product: StrawTrueAlarmCore
+    info:
+      path: AlarmActivity/Info.plist
+      properties:
+        CFBundleDisplayName: StrawAlarmActivity
+        CFBundleShortVersionString: "0.5.4"
+        CFBundleVersion: "11"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm.AlarmActivity
+        SWIFT_VERSION: "5.9"
+        CODE_SIGNING_ALLOWED: NO
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES

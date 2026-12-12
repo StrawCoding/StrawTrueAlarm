@@ -51,6 +51,27 @@ public actor AlarmScheduler {
             restored.skipBridgeDate = nil
             return try await apply(restored)
         }
+        // Migrate existing future alarms only when the engine confirms that they are
+        // idle. Never cancel an active alert or snooze countdown just to update UI.
+        if alarm.isEnabled, engine.supportsNativeRecurrence,
+           alarm.registeredSnooze != alarm.allowsSnooze,
+           alarm.systemIDs.count == 1, let id = alarm.systemIDs.first,
+           try await engine.canRefreshConfiguration(systemID: id),
+           let next = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar),
+           next.timeIntervalSince(now()) > 60 {
+            do { return try await apply(alarm) }
+            catch {
+                let originalError = error
+                // Best-effort restore the previous native configuration if replacement fails.
+                var previous = alarm
+                previous.snoozeEnabled = alarm.registeredSnooze ?? false
+                let (restored, result) = try await apply(previous)
+                guard result.matchesDesired else { throw originalError }
+                var retry = restored
+                retry.snoozeEnabled = alarm.snoozeEnabled
+                return (retry, result)
+            }
+        }
         if alarm.isEnabled, let fixed = alarm.oneTimeDate {
             if try await isScheduled(alarm) {
                 return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
@@ -126,6 +147,7 @@ public actor AlarmScheduler {
         var updated = alarm
         updated.systemIDs = []
         updated.nativeRecurring = nil
+        updated.registeredSnooze = nil
         updated.skipBridgeDate = nil
         updated.skippedOccurrence = nil
 
@@ -137,7 +159,10 @@ public actor AlarmScheduler {
             let systemID = try await engine.schedule(alarm: updated, fireDate: fireDate)
             updated.systemIDs = [systemID]
             stillScheduled = try await engine.isScheduled(systemID: systemID)
-            if stillScheduled { updated.nativeRecurring = engine.supportsNativeRecurrence && alarm.oneTimeDate == nil }
+            if stillScheduled {
+                updated.nativeRecurring = engine.supportsNativeRecurrence && alarm.oneTimeDate == nil
+                if engine.supportsNativeRecurrence { updated.registeredSnooze = alarm.allowsSnooze }
+            }
         }
 
         // 3. Outcome reflects the read-back, not the intended state.

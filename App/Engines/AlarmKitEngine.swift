@@ -5,10 +5,6 @@ import AlarmKit
 import ActivityKit
 import StrawTrueAlarmCore
 
-/// Metadata attached to each alarm. Empty: StrawTrueAlarm identifies its own alarms by UUID.
-@available(iOS 26.1, *)
-struct StrawAlarmMetadata: AlarmMetadata {}
-
 /// iOS 26+ engine backed by the system AlarmKit. Each alarm uses the app's own UUID as its system ID.
 /// Recurrence is owned by AlarmKit; the scheduler preserves verified recurring entries.
 /// Unverified against a real device: see docs/MILESTONES.md (M0).
@@ -23,13 +19,21 @@ struct AlarmKitEngine: AlarmEngine {
             throw AlarmEngineError.permissionDenied
         }
 
-        let label = alarm.label
+        let label = alarm.label.isEmpty ? "鬧鐘" : alarm.label
+        let title = LocalizedStringResource(stringLiteral: label)
+        let snoozeButton = AlarmButton(text: "稍後提醒", textColor: .white, systemImageName: "zzz")
         let alert = AlarmPresentation.Alert(
-            title: LocalizedStringResource(stringLiteral: label.isEmpty ? "鬧鐘" : label)
+            title: title,
+            secondaryButton: alarm.allowsSnooze ? snoozeButton : nil,
+            secondaryButtonBehavior: alarm.allowsSnooze ? .countdown : nil
+        )
+        let presentation = AlarmPresentation(
+            alert: alert,
+            countdown: alarm.allowsSnooze ? AlarmPresentation.Countdown(title: title, pauseButton: nil) : nil
         )
         let attributes = AlarmAttributes<StrawAlarmMetadata>(
-            presentation: AlarmPresentation(alert: alert),
-            metadata: StrawAlarmMetadata(),
+            presentation: presentation,
+            metadata: StrawAlarmMetadata(label: label),
             tintColor: .orange
         )
         let selected = alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays
@@ -53,11 +57,18 @@ struct AlarmKitEngine: AlarmEngine {
             }
             sound = .named(file)
         } else { sound = .default }
-        let configuration = AlarmManager.AlarmConfiguration<StrawAlarmMetadata>.alarm(
-            schedule: alarm.oneTimeDate == nil ? .relative(relative) : .fixed(fireDate),
-            attributes: attributes,
-            sound: sound
-        )
+        let schedule: Alarm.Schedule = alarm.oneTimeDate == nil ? .relative(relative) : .fixed(fireDate)
+        typealias Configuration = AlarmManager.AlarmConfiguration<StrawAlarmMetadata>
+        let configuration: Configuration
+        if let seconds = alarm.snoozeSeconds {
+            configuration = Configuration(
+                countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: seconds),
+                schedule: schedule, attributes: attributes,
+                stopIntent: nil, secondaryIntent: nil, sound: sound
+            )
+        } else {
+            configuration = Configuration.alarm(schedule: schedule, attributes: attributes, sound: sound)
+        }
         _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration)
         return alarm.id.uuidString
     }
@@ -76,6 +87,11 @@ struct AlarmKitEngine: AlarmEngine {
         }
         if entry.state == .alerting { try AlarmManager.shared.stop(id: id) }
         // Scheduled alarms are deliberately left untouched.
+    }
+
+    func canRefreshConfiguration(systemID: String) async throws -> Bool {
+        guard let id = UUID(uuidString: systemID) else { return false }
+        return try AlarmManager.shared.alarms.first(where: { $0.id == id })?.state == .scheduled
     }
 
     func isScheduled(systemID: String) async throws -> Bool {

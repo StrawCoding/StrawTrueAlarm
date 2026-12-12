@@ -352,4 +352,29 @@ final class AlarmSchedulerTests: XCTestCase {
         let request = await engine.lastScheduledAlarm
         XCTAssertNil(request?.oneTimeDate)
     }
+
+    func testSnoozeDefaultsToFiveMinutesAndCanBeDisabled() throws {
+        let original = AlarmSpec(hour: 7, minute: 0)
+        XCTAssertTrue(original.allowsSnooze)
+        XCTAssertEqual(original.snoozeSeconds, 300)
+        var disabled = original
+        disabled.snoozeEnabled = false
+        let restored = try JSONDecoder().decode(AlarmSpec.self, from: JSONEncoder().encode(disabled))
+        XCTAssertFalse(restored.allowsSnooze)
+        XCTAssertNil(restored.snoozeSeconds)
+    }
+
+    func testNativeSnoozeSettingRecordedAndRecurringSchedulePreserved() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        let (first, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 0))
+        XCTAssertEqual(first.registeredSnooze, true)
+        let (same, _) = try await scheduler.reconcile(first)
+        XCTAssertEqual(same, first)
+        var disabled = first
+        disabled.snoozeEnabled = false
+        let (updated, _) = try await scheduler.apply(disabled)
+        XCTAssertEqual(updated.registeredSnooze, false)
+        XCTAssertEqual(updated.nativeRecurring, true)
+    }
 }
