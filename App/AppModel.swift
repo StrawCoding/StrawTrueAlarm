@@ -256,7 +256,7 @@ final class AppModel: ObservableObject {
         for var alarm in targets {
             alarm.isEnabled = enabled
             if await performSave(alarm) { succeeded += 1 }
-            else { failures.append("\(alarm.timeText) \(alarm.displayName)：\(message ?? "未知錯誤")") }
+            else { failures.append("\(alarm.timeText) \(alarm.displayName)：\(message ?? String(localized: "未知"))") }
         }
         let action = enabled ? String(localized: "啟用", table: "Errors") : String(localized: "停用", table: "Errors")
         let result = String(localized: "\(label)：\(action) \(succeeded)/\(targets.count) 筆", table: "Errors")

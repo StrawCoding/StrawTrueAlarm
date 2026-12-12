@@ -28,6 +28,7 @@ targets:
         CFBundleShortVersionString: "0.5.8"
         CFBundleVersion: "15"
         CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         # Leave empty until real, maintainer-owned payment URLs are configured.
@@ -69,6 +70,7 @@ targets:
         CFBundleShortVersionString: "0.5.8"
         CFBundleVersion: "15"
         CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -18,6 +18,16 @@ jobs:
       - name: Run core regression tests
         run: swift test
 
+      - name: Validate localization resources
+        run: |
+          set -euo pipefail
+          for lang in zh-Hant zh-Hans en ja ko; do
+            plutil -lint "App/$lang.lproj/Localizable.strings"
+            plutil -lint "App/$lang.lproj/Errors.strings"
+            plutil -lint "App/$lang.lproj/InfoPlist.strings"
+            plutil -lint "AlarmActivity/$lang.lproj/Localizable.strings"
+          done
+
       - name: Generate Xcode project
         run: |
           brew install xcodegen imagemagick
@@ -43,6 +53,12 @@ jobs:
           test -s "$APP/Assets.car"
           test -s "$APP/PlugIns/StrawAlarmActivity.appex/Info.plist"
           test -s "$APP/PlugIns/StrawAlarmActivity.appex/StrawAlarmActivity"
+          for lang in zh-Hant zh-Hans en ja ko; do
+            test -s "$APP/$lang.lproj/Localizable.strings"
+            test -s "$APP/$lang.lproj/Errors.strings"
+            test -s "$APP/$lang.lproj/InfoPlist.strings"
+            test -s "$APP/PlugIns/StrawAlarmActivity.appex/$lang.lproj/Localizable.strings"
+          done
           /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP/Info.plist" | grep -Fx AppIcon
           for tone in sunrise digital bell pulse; do
             test -s "$APP/sta-$tone.wav"

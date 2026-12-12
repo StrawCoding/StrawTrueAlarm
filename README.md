@@ -16,6 +16,12 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.5.8
+- 原生 iOS 國際化：繁體中文（zh-Hant）、簡體中文（zh-Hans）、English（en）、日本語（ja）、한국어（ko）。
+- 自動使用 iOS 為 App 選定的語言，不另加 App 內語言選單；其他語言以繁體中文為預設後備。
+- 翻譯主介面、群組、星期、鈴聲名稱、贊助、排程錯誤、AlarmKit 權限及 Live Activity。使用者自行輸入的鬧鐘名稱及群組名稱不翻譯。
+- CI 檢查五種語系的字串檔及 IPA 內主 App、Widget Extension 資源；實際文字排版、複數格式及各語言真機呈現仍需驗證。
+
 ## v0.5.7
 - 設定新增「支持 StrawTrueAlarm」，所有現有功能免費、無廣告、無授權檢查。
 - 支援自願贊助 NT$30、60、150、300（預選 NT$60），僅在對應的正式收款連結設定後顯示可付款選項。
