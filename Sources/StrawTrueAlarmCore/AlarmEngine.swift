@@ -12,9 +12,9 @@ public enum AlarmEngineError: LocalizedError, Equatable, Sendable {
     case unknownSystemID(String)
     public var errorDescription: String? {
         switch self {
-        case .permissionDenied: return "鬧鐘或通知權限未開啟。請檢查系統設定。"
+        case .permissionDenied: return String(localized: "鬧鐘或通知權限未開啟。請檢查系統設定。", table: "Errors")
         case .scheduleFailed(let detail): return detail
-        case .unknownSystemID: return "系統鬧鐘識別碼無效。"
+        case .unknownSystemID: return String(localized: "系統鬧鐘識別碼無效。", table: "Errors")
         }
     }
 }
@@ -36,6 +36,6 @@ public extension AlarmEngine {
     var supportsNativeRecurrence: Bool { false }
     func canRefreshConfiguration(systemID: String) async throws -> Bool { false }
     func stopCurrentOccurrence(systemID: String) async throws {
-        throw AlarmEngineError.scheduleFailed("不支援停止當次響鈴。")
+        throw AlarmEngineError.scheduleFailed(String(localized: "不支援停止當次響鈴。", table: "Errors"))
     }
 }

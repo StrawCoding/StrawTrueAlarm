@@ -6,9 +6,9 @@ public enum AlarmSchedulerError: LocalizedError, Equatable, Sendable {
     case cancellationNotConfirmed(String)
     public var errorDescription: String? {
         switch self {
-        case .invalidTime: return "時間格式無效。"
-        case .noFutureFire: return "請選擇未來的響鈴時間。"
-        case .cancellationNotConfirmed: return "無法確認舊鬧鐘已取消。"
+        case .invalidTime: return String(localized: "時間格式無效。", table: "Errors")
+        case .noFutureFire: return String(localized: "請選擇未來的響鈴時間。", table: "Errors")
+        case .cancellationNotConfirmed: return String(localized: "無法確認舊鬧鐘已取消。", table: "Errors")
         }
     }
 }
@@ -61,7 +61,7 @@ public actor AlarmScheduler {
                 if !(try await engine.isScheduled(systemID: id)) { present = false }
             }
             if !present && now() <= skipped {
-                throw AlarmEngineError.scheduleFailed("略過排程的系統備援不完整，請取消略過後重試。")
+                throw AlarmEngineError.scheduleFailed(String(localized: "略過排程的系統備援不完整，請取消略過後重試。", table: "Errors"))
             }
             let exists = try await isScheduled(alarm)
             return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
@@ -85,7 +85,7 @@ public actor AlarmScheduler {
             do {
                 let result = try await apply(alarm)
                 guard result.outcome.matchesDesired else {
-                    throw AlarmEngineError.scheduleFailed("無法確認稍後提醒設定。")
+                    throw AlarmEngineError.scheduleFailed(String(localized: "無法確認稍後提醒設定。", table: "Errors"))
                 }
                 return result
             } catch {
@@ -132,11 +132,11 @@ public actor AlarmScheduler {
               alarm.skipToken == nil, let skipped = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar),
               skipped.timeIntervalSince(now()) > 60,
               let weekday = Weekday(rawValue: calendar.component(.weekday, from: skipped))
-        else { throw AlarmEngineError.scheduleFailed("無法略過此鬧鐘，或距離響鈴不足一分鐘。") }
+        else { throw AlarmEngineError.scheduleFailed(String(localized: "無法略過此鬧鐘，或距離響鈴不足一分鐘。", table: "Errors")) }
         for id in alarm.systemIDs {
             if try await engine.isScheduled(systemID: id),
                !(try await engine.canRefreshConfiguration(systemID: id)) {
-                throw AlarmEngineError.scheduleFailed("鬧鐘正在響鈴或稍後提醒，請先停止當次。")
+                throw AlarmEngineError.scheduleFailed(String(localized: "鬧鐘正在響鈴或稍後提醒，請先停止當次。", table: "Errors"))
             }
         }
         var updated = alarm
@@ -178,7 +178,7 @@ public actor AlarmScheduler {
     public func restoreSkipped(_ alarm: AlarmSpec, cancelException: Bool = false) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
         guard alarm.isEnabled, alarm.oneTimeDate == nil, alarm.skipToken != nil,
               let skipped = alarm.skippedOccurrence, cancelException || now() > skipped
-        else { throw AlarmEngineError.scheduleFailed("略過尚未結束。") }
+        else { throw AlarmEngineError.scheduleFailed(String(localized: "略過尚未結束。", table: "Errors")) }
         var updated = alarm
         updated.skipToken = nil; updated.skippedOccurrence = nil
         updated.skipBridgeDate = nil; updated.skipCoverageUntil = nil
@@ -200,7 +200,7 @@ public actor AlarmScheduler {
                 let id = try await engine.schedule(alarm: request, fireDate: date)
                 staged.append(id)
                 guard try await engine.isScheduled(systemID: id) else {
-                    throw AlarmEngineError.scheduleFailed("無法確認新系統排程。")
+                    throw AlarmEngineError.scheduleFailed(String(localized: "無法確認新系統排程。", table: "Errors"))
                 }
             }
             for id in oldIDs {
@@ -222,12 +222,12 @@ public actor AlarmScheduler {
     /// Preserve recurring schedules without cancelling them. Only stop an active alert.
     public func keepRecurrence(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
         guard alarm.isEnabled, alarm.oneTimeDate == nil, engine.supportsNativeRecurrence else {
-            throw AlarmEngineError.scheduleFailed("此鬧鐘不支援原生重複排程。")
+            throw AlarmEngineError.scheduleFailed(String(localized: "此鬧鐘不支援原生重複排程。", table: "Errors"))
         }
         let (updated, outcome) = try await reconcile(alarm)
         guard outcome.matchesDesired, updated.nativeRecurring == true, updated.systemIDs.count == 1,
               let id = updated.systemIDs.first else {
-            throw AlarmEngineError.scheduleFailed("無法確認重複排程。")
+            throw AlarmEngineError.scheduleFailed(String(localized: "無法確認重複排程。", table: "Errors"))
         }
         try await engine.stopCurrentOccurrence(systemID: id)
         guard try await engine.isScheduled(systemID: id) else {

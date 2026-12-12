@@ -20,7 +20,7 @@ struct AlarmKitEngine: AlarmEngine {
             throw AlarmEngineError.permissionDenied
         }
 
-        let label = alarm.label.isEmpty ? "鬧鐘" : alarm.label
+        let label = alarm.label.isEmpty ? String(localized: "鬧鐘") : alarm.label
         let title = LocalizedStringResource(stringLiteral: label)
         let snoozeButton = AlarmButton(text: "稍後提醒", textColor: .white, systemImageName: "zzz")
         let alert = AlarmPresentation.Alert(
@@ -54,7 +54,7 @@ struct AlarmKitEngine: AlarmEngine {
         let sound: AlertConfiguration.AlertSound
         if let file = alarm.soundFilename {
             guard AlarmSoundLibrary.url(for: file) != nil else {
-                throw AlarmEngineError.scheduleFailed("鈴聲資源遺失：\(file)")
+                throw AlarmEngineError.scheduleFailed(String(localized: "鈴聲資源遺失：\(file)", table: "Errors"))
             }
             sound = .named(file)
         } else { sound = .default }

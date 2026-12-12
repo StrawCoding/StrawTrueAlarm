@@ -35,11 +35,11 @@ enum AlarmSoundLibrary {
         let format = file.processingFormat
         guard format.sampleRate > 0, format.sampleRate <= 96000, (1...2).contains(format.channelCount),
               file.length > 0, file.length <= AVAudioFramePosition(format.sampleRate * 29)
-        else { throw AlarmEngineError.scheduleFailed("請使用不超過 29 秒、單聲道或雙聲道的音訊。") }
+        else { throw AlarmEngineError.scheduleFailed(String(localized: "請使用不超過 29 秒、單聲道或雙聲道的音訊。", table: "Errors")) }
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))
-        else { throw AlarmEngineError.scheduleFailed("無法讀取音訊。") }
+        else { throw AlarmEngineError.scheduleFailed(String(localized: "無法讀取音訊。", table: "Errors")) }
         try file.read(into: buffer)
-        guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { throw AlarmEngineError.scheduleFailed("音訊內容無效。") }
+        guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { throw AlarmEngineError.scheduleFailed(String(localized: "音訊內容無效。", table: "Errors")) }
         let frames = Int(buffer.frameLength)
         let original = (0..<Int(format.channelCount)).map { Array(UnsafeBufferPointer(start: channels[$0], count: frames)) }
         let item = ImportedAlarmSound(id: UUID(), name: url.deletingPathExtension().lastPathComponent)

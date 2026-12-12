@@ -19,7 +19,7 @@ struct NotificationEngine: AlarmEngine {
         let sound: UNNotificationSound
         if let file = alarm.soundFilename {
             guard AlarmSoundLibrary.url(for: file) != nil else {
-                throw AlarmEngineError.scheduleFailed("鈴聲資源遺失：\(file)")
+                throw AlarmEngineError.scheduleFailed(String(localized: "鈴聲資源遺失：\(file)", table: "Errors"))
             }
             sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: file))
         } else { sound = .default }
@@ -32,7 +32,7 @@ struct NotificationEngine: AlarmEngine {
                 let identifier = "\(systemID)-\(index)"
 
                 let content = UNMutableNotificationContent()
-                content.title = label.isEmpty ? "鬧鐘" : label
+                content.title = label.isEmpty ? String(localized: "鬧鐘") : label
                 content.body = "StrawTrueAlarm"
                 content.sound = sound
                 content.interruptionLevel = .timeSensitive

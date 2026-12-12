@@ -32,9 +32,9 @@ final class AppModel: ObservableObject {
     }
     nonisolated static var engineLabel: String {
         #if canImport(AlarmKit)
-        if #available(iOS 26.1, *) { return "AlarmKit（系統鬧鐘）" }
+        if #available(iOS 26.1, *) { return String(localized: "AlarmKit（系統鬧鐘）", table: "Errors") }
         #endif
-        return "本機通知（後備）"
+        return String(localized: "本機通知（後備）", table: "Errors")
     }
 
     var isNative: Bool { engineName.hasPrefix("AlarmKit") }
@@ -49,12 +49,12 @@ final class AppModel: ObservableObject {
             hasLoaded = true
             groups = Array(Set((UserDefaults.standard.stringArray(forKey: groupKey) ?? []) + alarms.compactMap(\.group))).sorted()
         }
-        catch { report("讀取資料失敗：\(error.localizedDescription)", error: true) }
+        catch { report(String(localized: "讀取資料失敗：\(error.localizedDescription)", table: "Errors"), error: true) }
     }
 
     @discardableResult
     func save(_ edited: AlarmSpec) async -> Bool {
-        guard !isBusy else { report("正在同步，請再試一次。", error: true); return false }
+        guard !isBusy else { report(String(localized: "正在同步，請再試一次。", table: "Errors"), error: true); return false }
         isBusy = true
         defer { isBusy = false }
         return await performSave(edited)
@@ -65,7 +65,7 @@ final class AppModel: ObservableObject {
         let prior = alarms.first { $0.id == edited.id }
         if let prior {
             if prior.skipToken != nil && edited.isEnabled {
-                report("此鬧鐘正在略過，請先取消略過再編輯。", error: true)
+                report(String(localized: "此鬧鐘正在略過，請先取消略過再編輯。", table: "Errors"), error: true)
                 return false
             }
             desired.systemIDs = prior.systemIDs; desired.nativeRecurring = prior.nativeRecurring
@@ -80,24 +80,24 @@ final class AppModel: ObservableObject {
         do {
             if let prior, prior.soundFilename != desired.soundFilename, let file = desired.soundFilename,
                AlarmSoundLibrary.url(for: file) == nil {
-                throw AlarmEngineError.scheduleFailed("找不到所選鈴聲，請重新選擇。")
+                throw AlarmEngineError.scheduleFailed(String(localized: "找不到所選鈴聲，請重新選擇。", table: "Errors"))
             }
             let (updated, outcome) = try await scheduler.apply(desired)
             guard outcome.matchesDesired else {
-                throw AlarmEngineError.scheduleFailed("系統回讀不符，請重新同步。")
+                throw AlarmEngineError.scheduleFailed(String(localized: "系統回讀不符，請重新同步。", table: "Errors"))
             }
             upsert(updated)
             verified[updated.id] = outcome.scheduledAfterApply
             try store.save(alarms)
             if let group = updated.group, !groups.contains(group) { groups.append(group); persistGroups() }
-            report(updated.isEnabled ? "已啟用" : "已停用")
+            report(updated.isEnabled ? String(localized: "已啟用", table: "Errors") : String(localized: "已停用", table: "Errors"))
             return true
         } catch {
             let reason = error.localizedDescription
             if let current = alarms.first(where: { $0.id == edited.id }) {
                 verified[current.id] = try? await scheduler.isScheduled(current)
             }
-            report("儲存失敗：\(reason)", error: true)
+            report(String(localized: "儲存失敗：\(reason)", table: "Errors"), error: true)
             return false
         }
     }
@@ -106,11 +106,11 @@ final class AppModel: ObservableObject {
         guard !isBusy else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 40, !groups.contains(where: { $0.localizedCaseInsensitiveCompare(trimmed) == .orderedSame }) else {
-            report("群組名稱不可空白、重複或超過 40 字。", error: true); return
+            report(String(localized: "群組名稱不可空白、重複或超過 40 字。", table: "Errors"), error: true); return
         }
         groups.append(trimmed)
         persistGroups()
-        report("已新增群組")
+        report(String(localized: "已新增群組", table: "Errors"))
     }
     /// Group changes are metadata only: never cancel or recreate a running alarm.
     @discardableResult
@@ -120,7 +120,7 @@ final class AppModel: ObservableObject {
         if let name {
             guard !name.isEmpty, name.count <= 40,
                   create ? !groups.contains(where: { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }) : groups.contains(name)
-            else { report("群組名稱無效或已存在。", error: true); return false }
+            else { report(String(localized: "群組名稱無效或已存在。", table: "Errors"), error: true); return false }
         }
         let next = alarms.map { alarm -> AlarmSpec in
             guard ids.contains(alarm.id) else { return alarm }
@@ -130,9 +130,9 @@ final class AppModel: ObservableObject {
             try store.save(next)
             alarms = next
             if create, let name { groups.append(name); persistGroups() }
-            report("已更新群組")
+            report(String(localized: "已更新群組", table: "Errors"))
             return true
-        } catch { report("群組更新失敗：\(error.localizedDescription)", error: true); return false }
+        } catch { report(String(localized: "群組更新失敗：\(error.localizedDescription)", table: "Errors"), error: true); return false }
     }
 
     @discardableResult
@@ -141,7 +141,7 @@ final class AppModel: ObservableObject {
         let name = new.trimmingCharacters(in: .whitespacesAndNewlines)
         if name == old { return true }
         guard !name.isEmpty, name.count <= 40, !groups.contains(where: { $0 != old && $0.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-            report("群組名稱無效或已存在。", error: true); return false
+            report(String(localized: "群組名稱無效或已存在。", table: "Errors"), error: true); return false
         }
         let next = alarms.map { alarm -> AlarmSpec in
             var copy = alarm
@@ -153,9 +153,9 @@ final class AppModel: ObservableObject {
             alarms = next
             groups = groups.map { $0 == old ? name : $0 }
             persistGroups()
-            report("已重新命名")
+            report(String(localized: "已重新命名", table: "Errors"))
             return true
-        } catch { report("群組更新失敗：\(error.localizedDescription)", error: true); return false }
+        } catch { report(String(localized: "群組更新失敗：\(error.localizedDescription)", table: "Errors"), error: true); return false }
     }
 
     func removeGroup(_ name: String) {
@@ -166,10 +166,10 @@ final class AppModel: ObservableObject {
             try store.save(alarms)
             groups.removeAll { $0 == name }
             persistGroups()
-            report("已移除群組，鬧鐘保留於未分類")
+            report(String(localized: "已移除群組，鬧鐘保留於未分類", table: "Errors"))
         } catch {
             alarms = previous
-            report("群組更新失敗：\(error.localizedDescription)", error: true)
+            report(String(localized: "群組更新失敗：\(error.localizedDescription)", table: "Errors"), error: true)
         }
     }
     @discardableResult
@@ -182,12 +182,12 @@ final class AppModel: ObservableObject {
         for alarm in targets {
             do {
                 let (updated, outcome) = try await scheduler.skipNext(alarm)
-                guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed("略過驗證失敗。") }
+                guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed(String(localized: "略過驗證失敗。", table: "Errors")) }
                 upsert(updated); verified[updated.id] = true
                 try store.save(alarms)
             } catch { failures.append("\(alarm.displayName)：\(error.localizedDescription)") }
         }
-        report(failures.isEmpty ? "已略過下一次" : failures.joined(separator: "\n"), error: !failures.isEmpty)
+        report(failures.isEmpty ? String(localized: "已略過下一次", table: "Errors") : failures.joined(separator: "\n"), error: !failures.isEmpty)
         return !targets.isEmpty && failures.isEmpty
     }
 
@@ -207,11 +207,11 @@ final class AppModel: ObservableObject {
         defer { isBusy = false }
         do {
             let (updated, outcome) = try await scheduler.restoreSkipped(alarm, cancelException: cancelException)
-            guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed("恢復週期驗證失敗。") }
+            guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed(String(localized: "恢復週期驗證失敗。", table: "Errors")) }
             upsert(updated); verified[id] = true
             try store.save(alarms)
-            report("已恢復完整週期")
-        } catch { report("恢復週期失敗：\(error.localizedDescription)", error: true) }
+            report(String(localized: "已恢復完整週期", table: "Errors"))
+        } catch { report(String(localized: "恢復週期失敗：\(error.localizedDescription)", table: "Errors"), error: true) }
     }
 
     /// Do not replace a healthy repeating schedule with a finite bridge.
@@ -226,7 +226,7 @@ final class AppModel: ObservableObject {
             do {
                 let (updated, outcome) = try await scheduler.keepRecurrence(alarm)
                 guard outcome.matchesDesired && updated.nativeRecurring == true else {
-                    throw AlarmEngineError.scheduleFailed("無法確認後續重複排程。")
+                    throw AlarmEngineError.scheduleFailed(String(localized: "無法確認後續重複排程。", table: "Errors"))
                 }
                 upsert(updated)
                 verified[updated.id] = true
@@ -236,19 +236,19 @@ final class AppModel: ObservableObject {
             }
         }
         do { try store.save(alarms) }
-        catch { failures.append("儲存失敗：\(error.localizedDescription)") }
-        report(failures.isEmpty ? "已保留後續排程" : failures.joined(separator: "\n"), error: !failures.isEmpty)
+        catch { failures.append(String(localized: "儲存失敗：\(error.localizedDescription)", table: "Errors")) }
+        report(failures.isEmpty ? String(localized: "已保留後續排程", table: "Errors") : failures.joined(separator: "\n"), error: !failures.isEmpty)
         return failures.isEmpty
     }
 
     func setGroup(_ group: String?, enabled: Bool) async {
         guard !isBusy else { return }
-        await setAlarms(Set(alarms.filter { $0.group == group }.map(\.id)), enabled: enabled, label: group ?? "未分類")
+        await setAlarms(Set(alarms.filter { $0.group == group }.map(\.id)), enabled: enabled, label: group ?? String(localized: "未分類", table: "Errors"))
     }
-    func setAlarms(_ ids: Set<UUID>, enabled: Bool, label: String = "所選鬧鐘") async {
+    func setAlarms(_ ids: Set<UUID>, enabled: Bool, label: String = String(localized: "所選鬧鐘", table: "Errors")) async {
         guard !isBusy else { return }
         let targets = alarms.filter { ids.contains($0.id) && $0.isEnabled != enabled }
-        guard !targets.isEmpty else { report("群組已符合設定"); return }
+        guard !targets.isEmpty else { report(String(localized: "群組已符合設定", table: "Errors")); return }
         isBusy = true
         defer { isBusy = false }
         var succeeded = 0
@@ -258,7 +258,8 @@ final class AppModel: ObservableObject {
             if await performSave(alarm) { succeeded += 1 }
             else { failures.append("\(alarm.timeText) \(alarm.displayName)：\(message ?? "未知錯誤")") }
         }
-        let result = "\(label)：\(enabled ? "啟用" : "停用") \(succeeded)/\(targets.count) 筆"
+        let action = enabled ? String(localized: "啟用", table: "Errors") : String(localized: "停用", table: "Errors")
+        let result = String(localized: "\(label)：\(action) \(succeeded)/\(targets.count) 筆", table: "Errors")
         report(([result] + failures).joined(separator: "\n"), error: !failures.isEmpty)
     }
     private func persistGroups() {
@@ -274,14 +275,14 @@ final class AppModel: ObservableObject {
         do {
             let (_, outcome) = try await scheduler.apply(off)
             guard outcome.matchesDesired else {
-                throw AlarmEngineError.scheduleFailed("無法確認鬧鐘已取消。")
+                throw AlarmEngineError.scheduleFailed(String(localized: "無法確認鬧鐘已取消。", table: "Errors"))
             }
             alarms.removeAll { $0.id == alarm.id }
             verified.removeValue(forKey: alarm.id)
             try store.save(alarms)
-            report("已刪除鬧鐘")
+            report(String(localized: "已刪除鬧鐘", table: "Errors"))
         } catch {
-            report("刪除失敗：\(error.localizedDescription)", error: true)
+            report(String(localized: "刪除失敗：\(error.localizedDescription)", table: "Errors"), error: true)
         }
     }
 
@@ -302,11 +303,11 @@ final class AppModel: ObservableObject {
                             verified.removeValue(forKey: alarm.id)
                         } else { upsert(updated) }
                     }
-                    else { errors.append("\(alarm.displayName)：系統回讀不符") }
+                    else { errors.append(String(localized: "\(alarm.displayName)：系統回讀不符", table: "Errors")) }
                 } else {
                     let exists = try await scheduler.isScheduled(alarm)
                     verified[alarm.id] = exists
-                    if exists { errors.append("\(alarm.displayName)：停用但仍有排程") }
+                    if exists { errors.append(String(localized: "\(alarm.displayName)：停用但仍有排程", table: "Errors")) }
                 }
             } catch {
                 verified[alarm.id] = try? await scheduler.isScheduled(alarm)
@@ -315,7 +316,7 @@ final class AppModel: ObservableObject {
         }
         if alarms != snapshot {
             do { try store.save(alarms) }
-            catch { errors.append("資料儲存失敗：\(error.localizedDescription)") }
+            catch { errors.append(String(localized: "資料儲存失敗：\(error.localizedDescription)", table: "Errors")) }
         }
         lastSync = Date()
         if errors.isEmpty { message = nil; messageIsError = false }
