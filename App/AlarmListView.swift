@@ -85,6 +85,7 @@ struct AlarmCollectionView: View {
             }.padding(16)
         }
         .background(AlarmTheme.background)
+        .sensoryFeedback(.selection, trigger: selected)
         .navigationTitle(group ?? "鬧鐘")
         .searchable(text: $search, prompt: "搜尋鬧鐘或群組")
         .refreshable { await model.reconcile() }
@@ -215,22 +216,37 @@ struct AlarmCollectionView: View {
 
     private func alarmCard(_ alarm: AlarmSpec) -> some View {
         HStack(spacing: 12) {
-            if selecting {
-                Image(systemName: selected.contains(alarm.id) ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(selected.contains(alarm.id) ? AlarmTheme.accent : .secondary)
-            }
-            Button {
+            HStack(spacing: 12) {
                 if selecting {
-                    if selected.contains(alarm.id) { selected.remove(alarm.id) } else { selected.insert(alarm.id) }
-                } else { editor = Editor(alarm: alarm, isNew: false) }
-            } label: {
+                    Image(systemName: selected.contains(alarm.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(selected.contains(alarm.id) ? AlarmTheme.accent : .secondary)
+                }
                 VStack(alignment: .leading, spacing: 5) {
                     Text(alarm.timeText).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
                     Text(alarm.displayName + " · " + alarm.repeatText).font(.subheadline).lineLimit(2)
                     Text([selecting && group == nil ? alarm.group : nil, alarm.soundTitle].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     if alarm.isEnabled && model.verified[alarm.id] == false { Text("排程失敗").font(.caption).foregroundStyle(.orange) }
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .accessibilityAddTraits(selecting && selected.contains(alarm.id) ? .isSelected : [])
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+            // Mutually exclusive gestures: releasing a long press must never open the editor
+            // or toggle the selection a second time. The switch and menu remain independent.
+            .gesture(
+                LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
+                    .exclusively(before: TapGesture())
+                    .onEnded { result in
+                        switch result {
+                        case .first: beginSelection(alarm)
+                        case .second: activate(alarm)
+                        }
+                    }
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAddTraits(selecting && selected.contains(alarm.id) ? .isSelected : [])
+            .accessibilityAction { activate(alarm) }
+            .accessibilityAction(named: Text("選取鬧鐘")) { beginSelection(alarm) }
             if !selecting {
                 Toggle("啟用 \(alarm.displayName)", isOn: Binding(get: { alarm.isEnabled }, set: { enabled in
                     var edited = alarm; edited.isEnabled = enabled
@@ -245,6 +261,20 @@ struct AlarmCollectionView: View {
                 } label: { Image(systemName: "ellipsis").frame(width: 30, height: 44) }
             }
         }.padding(14).background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 20))
+    }
+    private func beginSelection(_ alarm: AlarmSpec) {
+        guard !model.isBusy else { return }
+        if !selecting { selected.removeAll() }
+        selected.insert(alarm.id)
+        selecting = true
+    }
+    private func activate(_ alarm: AlarmSpec) {
+        if selecting {
+            if selected.contains(alarm.id) { selected.remove(alarm.id) }
+            else { selected.insert(alarm.id) }
+        } else {
+            editor = Editor(alarm: alarm, isNew: false)
+        }
     }
     private func add(_ alarm: AlarmSpec) { editor = Editor(alarm: alarm, isNew: true) }
 }
