@@ -16,6 +16,13 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.5.9
+- 鬧鐘鈴聲新增「YouTube／網路音訊」，可輸入直接 HTTPS 音訊網址，或以自架的授權音訊轉檔服務取得 YouTube MP3 片段。
+- 支援指定起始秒數、命名、下載後裁切並轉為本機 CAF 鈴聲及音量版本；排程不依賴網路。
+- YouTube 轉檔需自行部署 [私人轉檔服務](tools/audio-converter/README.md)，設定 HTTPS API 網址及 token；未提供公共伺服器。僅可處理具有平台及權利人下載授權的內容，不使用登入憑證或繞過存取限制。
+- 直接下載限制 12 MiB，片段最多 28 秒；YouTube 伺服器輸出最多 27 秒 MP3。保留原有本機音訊匯入。
+- 轉檔服務與真機響鈴尚未完成端對端驗證。
+
 ## v0.5.8
 - 原生 iOS 國際化：繁體中文（zh-Hant）、簡體中文（zh-Hans）、English（en）、日本語（ja）、한국어（ko）。
 - 自動使用 iOS 為 App 選定的語言，不另加 App 內語言選單；其他語言以繁體中文為預設後備。

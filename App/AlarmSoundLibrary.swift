@@ -28,21 +28,26 @@ enum AlarmSoundLibrary {
     }
     /// Public file picker import only. Create noninterleaved PCM variants under Library/Sounds.
     /// Keep all variants under 30 seconds for the notification fallback.
-    static func importFile(_ url: URL) throws -> ImportedAlarmSound {
+    static func importFile(_ url: URL, name: String? = nil, trimToLimit: Bool = false, startSeconds: Int = 0) throws -> ImportedAlarmSound {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
         let format = file.processingFormat
         guard format.sampleRate > 0, format.sampleRate <= 96000, (1...2).contains(format.channelCount),
-              file.length > 0, file.length <= AVAudioFramePosition(format.sampleRate * 29)
+              file.length > 0, trimToLimit || file.length <= AVAudioFramePosition(format.sampleRate * 29)
         else { throw AlarmEngineError.scheduleFailed(String(localized: "請使用不超過 29 秒、單聲道或雙聲道的音訊。", table: "Errors")) }
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))
+        let start = AVAudioFramePosition(Double(max(0, startSeconds)) * format.sampleRate)
+        guard start < file.length else { throw AlarmEngineError.scheduleFailed(String(localized: "online_invalid_start")) }
+        file.framePosition = start
+        let length = min(file.length - start, AVAudioFramePosition(format.sampleRate * 28))
+        let count = trimToLimit ? length : file.length - start
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))
         else { throw AlarmEngineError.scheduleFailed(String(localized: "無法讀取音訊。", table: "Errors")) }
         try file.read(into: buffer)
         guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { throw AlarmEngineError.scheduleFailed(String(localized: "音訊內容無效。", table: "Errors")) }
         let frames = Int(buffer.frameLength)
         let original = (0..<Int(format.channelCount)).map { Array(UnsafeBufferPointer(start: channels[$0], count: frames)) }
-        let item = ImportedAlarmSound(id: UUID(), name: url.deletingPathExtension().lastPathComponent)
+        let item = ImportedAlarmSound(id: UUID(), name: name ?? url.deletingPathExtension().lastPathComponent)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var written: [URL] = []
         do {

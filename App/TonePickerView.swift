@@ -9,6 +9,7 @@ struct TonePickerView: View {
     @State private var player: AVAudioPlayer?
     @State private var previewError: String?
     @State private var importing = false
+    @State private var importingURL = false
     @State private var library: [ImportedAlarmSound] = []
     private var canAdjust: Bool { alarm.importedSoundID != nil || alarm.selectedTone != .system }
 
@@ -42,6 +43,7 @@ struct TonePickerView: View {
             }
             Section("我的鈴聲") {
                 Button("從檔案匯入", systemImage: "square.and.arrow.down") { stop(); importing = true }
+                Button("youtube_import", systemImage: "link") { stop(); importingURL = true }
                 ForEach(library) { item in
                     HStack {
                         Button {
@@ -82,6 +84,14 @@ struct TonePickerView: View {
         .onAppear { library = AlarmSoundLibrary.list() }
         .onDisappear { stop() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+        .sheet(isPresented: $importingURL) {
+            OnlineSoundImportView { item in
+                library = AlarmSoundLibrary.list()
+                alarm.importedSoundID = item.id
+                alarm.importedSoundName = item.name
+                previewError = nil
+            }
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
             do {
                 let item = try AlarmSoundLibrary.importFile(result.get())
