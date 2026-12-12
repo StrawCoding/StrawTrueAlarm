@@ -11,7 +11,7 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public var hour: Int
     public var minute: Int
-    /// Empty set means a one-shot alarm.
+    /// Empty set means every day at hour:minute (the next matching time is computed each apply).
     public var weekdays: Set<Weekday>
     public var label: String
     public var isEnabled: Bool

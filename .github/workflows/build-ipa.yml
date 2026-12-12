@@ -1,0 +1,48 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build unsigned app for device
+        run: |
+          xcodebuild \
+            -project StrawTrueAlarm.xcodeproj \
+            -scheme StrawTrueAlarm \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package unsigned IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/StrawTrueAlarm.app
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qr StrawTrueAlarm-unsigned.ipa Payload
+          rm -rf Payload
+          unzip -l StrawTrueAlarm-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StrawTrueAlarm-unsigned-ipa
+          path: StrawTrueAlarm-unsigned.ipa
+          if-no-files-found: error

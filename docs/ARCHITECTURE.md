@@ -19,9 +19,16 @@
 | 模組 | 狀態 | 說明 |
 |---|---|---|
 | `StrawTrueAlarmCore`（SwiftPM） | M1 草稿 | 平台無關：`AlarmSpec`、`NextFireCalculator`、`AlarmEngine` 協定、`MockEngine`、`AlarmScheduler` |
-| `AlarmKitEngine` | M2 未開始 | iOS 26+，`AlarmManager` 排程 |
-| `NotificationEngine` | M2 未開始 | iOS 17–25 後備，`UNCalendarNotificationTrigger`＋`.timeSensitive`，連發多則模擬持續響鈴，不保證穿透靜音 |
-| SwiftUI App target | M3 未開始 | 鬧鐘列表／編輯、能力偵測頁、簽署到期提醒 |
+| `AlarmKitEngine`（`App/Engines/`） | 程式碼已寫，未編譯、未驗證 | iOS 26+，`AlarmManager` 排程；以 `#if canImport(AlarmKit)` 保護 |
+| `NotificationEngine`（`App/Engines/`） | 程式碼已寫，未編譯、未驗證 | iOS 17–25 後備，`UNCalendarNotificationTrigger`＋`.timeSensitive`，8 則、每則間隔 45 秒，不保證穿透靜音 |
+| SwiftUI App（`App/`） | 程式碼已寫，未編譯、未驗證 | 鬧鐘列表與編輯（時間、星期、名稱、啟用）、狀態頁、`AlarmStore`（JSON，Application Support）、`AppModel` |
+| Xcode 專案 | `project.yml`（XcodeGen） | 本機不產生 `.xcodeproj`，CI 以 `xcodegen generate` 產生 |
+
+## 重複規則
+
+- 「不選星期」＝每天同一時間（`NextFireCalculator` 每次重算下一個符合的時間）。
+- 選了星期＝取最近的選定星期。
+- AlarmKit 路徑只排「下一次」的固定時間；每次回到前景或啟動時，`AppModel.reconcile()` 會重新排程，以推進到下一次。鎖屏中長時間未開啟 App 時，後續的重複響鈴**尚未驗證**。
 
 ## 調度流程（`AlarmScheduler.apply`）
 

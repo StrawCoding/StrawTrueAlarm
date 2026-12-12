@@ -1,0 +1,34 @@
+name: StrawTrueAlarm
+options:
+  bundleIdPrefix: xyz.wastebase
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  StrawTrueAlarmCore:
+    path: .
+targets:
+  StrawTrueAlarm:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - package: StrawTrueAlarmCore
+        product: StrawTrueAlarmCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: StrawTrueAlarm
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSAlarmKitUsageDescription: "StrawTrueAlarm 使用系統鬧鐘在指定時間響鈴。"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        CODE_SIGNING_ALLOWED: NO
+        GENERATE_INFOPLIST_FILE: NO
