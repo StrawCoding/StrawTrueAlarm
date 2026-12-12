@@ -39,13 +39,13 @@ struct AlarmEditView: View {
                     if recurrence == .once {
                         DatePicker("日期", selection: $time, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
                         Toggle("完成後自動刪除", isOn: Binding(get: { draft.deleteAfterFire == true }, set: { draft.deleteAfterFire = $0 }))
-                        Text(draft.deleteAfterFire == true ? "響鈴時間已過且排程結束後，於下次同步移除。" : "完成後保留並停用；再次開啟時使用原時間，日期自動調整為今天或明天。")
+                        Text(LocalizedStringKey(draft.deleteAfterFire == true ? "響鈴時間已過且排程結束後，於下次同步移除。" : "完成後保留並停用；再次開啟時使用原時間，日期自動調整為今天或明天。"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Section("重複方式") {
                     Picker("週期", selection: $recurrence) {
-                        ForEach(Recurrence.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(Recurrence.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                     }.pickerStyle(.segmented)
                     if recurrence == .custom {
                         HStack(spacing: 5) {
@@ -69,9 +69,9 @@ struct AlarmEditView: View {
                     Toggle("啟用鬧鐘", isOn: $draft.isEnabled)
                     if model.isNative {
                         Toggle("稍後提醒", isOn: Binding(get: { draft.allowsSnooze }, set: { draft.snoozeEnabled = $0 }))
-                        if draft.allowsSnooze { LabeledContent("延後時間", value: "5 分鐘") }
+                        if draft.allowsSnooze { LabeledContent("延後時間", value: String(localized: "5 分鐘")) }
                     } else {
-                        LabeledContent("稍後提醒", value: "此 iOS 版本不支援")
+                        LabeledContent("稍後提醒", value: String(localized: "此 iOS 版本不支援"))
                     }
                 }
                 Section("鈴聲與分類") {
@@ -81,9 +81,9 @@ struct AlarmEditView: View {
                         LabeledContent("鬧鐘鈴聲", value: draft.soundTitle)
                     }
                     if let volume = draft.effectiveVolume {
-                        LabeledContent("音量", value: "\(volume)%（相對）")
+                        LabeledContent("音量", value: String(localized: "\(volume)%（相對）"))
                     } else {
-                        LabeledContent("音量", value: "iOS 預設")
+                        LabeledContent("音量", value: String(localized: "iOS 預設"))
                     }
                     Picker("群組", selection: $draft.group) {
                         Text("未分類").tag(String?.none)
@@ -94,12 +94,12 @@ struct AlarmEditView: View {
                     if draft.isEnabled, let next = nextDate {
                         LabeledContent("下次響鈴", value: next.formatted(date: .abbreviated, time: .shortened))
                     } else {
-                        Text(draft.isEnabled ? "請選擇有效的未來時間" : "儲存後不會響鈴").foregroundStyle(.secondary)
+                        Text(LocalizedStringKey(draft.isEnabled ? "請選擇有效的未來時間" : "儲存後不會響鈴")).foregroundStyle(.secondary)
                     }
                 }
                 if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) } }
             }
-            .navigationTitle(isNew ? "新增鬧鐘" : "編輯鬧鐘")
+            .navigationTitle(LocalizedStringKey(isNew ? "新增鬧鐘" : "編輯鬧鐘"))
             .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("關閉鬧鐘", isPresented: $confirmDisable, titleVisibility: .visible) {
                 if model.isNative && draft.skipToken == nil {
@@ -107,7 +107,7 @@ struct AlarmEditView: View {
                         saving = true
                         Task {
                             if await model.skipNextAlarms([draft.id]) { draft.isEnabled = true; dismiss() }
-                            else { error = model.message ?? "無法確認後續排程。" }
+                            else { error = model.message ?? String(localized: "無法確認後續排程。") }
                             saving = false
                         }
                     }
@@ -155,7 +155,7 @@ struct AlarmEditView: View {
         error = nil
         Task {
             if await model.save(value) { dismiss() }
-            else { error = model.message ?? "儲存失敗，請再試一次。" }
+            else { error = model.message ?? String(localized: "儲存失敗，請再試一次。") }
             saving = false
         }
     }

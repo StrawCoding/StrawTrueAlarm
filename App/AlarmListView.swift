@@ -66,7 +66,7 @@ struct AlarmCollectionView: View {
         scrollContent
         .background(AlarmTheme.background)
         .sensoryFeedback(.selection, trigger: selected)
-        .navigationTitle(group ?? "鬧鐘")
+        .navigationTitle(group ?? String(localized: "鬧鐘"))
         .searchable(text: $search, prompt: "搜尋鬧鐘或群組")
         .refreshable { await model.reconcile() }
         .toolbar { collectionToolbar }
@@ -82,7 +82,7 @@ struct AlarmCollectionView: View {
             Button("永久關閉", role: .destructive) { Task { await model.setAlarms(request.ids, enabled: false) } }
             Button("取消", role: .cancel) {}
         } message: { request in
-            Text(request.includesOneTime ? "略過僅處理重複鬧鐘，單次鬧鐘維持原設定。" : "下一次不響，之後恢復原排程。系統會預先註冊備援鬧鐘。")
+            Text(LocalizedStringKey(request.includesOneTime ? "略過僅處理重複鬧鐘，單次鬧鐘維持原設定。" : "下一次不響，之後恢復原排程。系統會預先註冊備援鬧鐘。"))
         }
     }
 
@@ -123,7 +123,7 @@ struct AlarmCollectionView: View {
                 if group == nil && !selecting { hero }
                 if let group, !selecting { groupControls(group) }
                 Picker("篩選", selection: $filter) {
-                    ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Filter.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }.pickerStyle(.segmented)
                 folderSection
                 selectionHeader

@@ -113,8 +113,8 @@ struct SupportView: View {
                     .foregroundStyle(AlarmTheme.accent)
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tier.title).font(.subheadline.weight(.semibold))
-                    Text(enabled ? tier.detail : "尚未開放").font(.caption).foregroundStyle(.secondary)
+                    Text(LocalizedStringKey(tier.title)).font(.subheadline.weight(.semibold))
+                    Text(LocalizedStringKey(enabled ? tier.detail : "尚未開放")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Text("NT$\(tier.id)").font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -185,8 +185,8 @@ struct SupportView: View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(AlarmTheme.accent).frame(width: 32)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).foregroundStyle(.primary).font(.subheadline.weight(.medium))
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(title)).foregroundStyle(.primary).font(.subheadline.weight(.medium))
+                Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)

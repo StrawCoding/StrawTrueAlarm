@@ -94,12 +94,12 @@ struct TonePickerView: View {
     private func preview(_ spec: AlarmSpec) {
         stop(); previewError = nil
         guard let name = spec.soundFilename, let url = AlarmSoundLibrary.url(for: name) else {
-            previewError = "找不到鈴聲資源。"; return
+            previewError = String(localized: "找不到鈴聲資源。"); return
         }
         do {
             let next = try AVAudioPlayer(contentsOf: url)
             player = next
-            if !next.play() { previewError = "無法試聽鈴聲。" }
+            if !next.play() { previewError = String(localized: "無法試聽鈴聲。") }
         } catch { previewError = error.localizedDescription }
     }
     private func stop() { player?.stop(); player = nil }

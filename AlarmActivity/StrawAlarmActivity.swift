@@ -15,7 +15,7 @@ struct StrawAlarmActivity: Widget {
             HStack(spacing: 12) {
                 Image(systemName: "alarm.fill").font(.title2).foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(context.attributes.metadata?.label ?? "鬧鐘").font(.headline)
+                    Text(context.attributes.metadata?.label ?? String(localized: "鬧鐘")).font(.headline)
                     Text("稍後提醒").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -30,7 +30,7 @@ struct StrawAlarmActivity: Widget {
                     countdown(context.state).monospacedDigit()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.attributes.metadata?.label ?? "稍後提醒").lineLimit(1)
+                    Text(context.attributes.metadata?.label ?? String(localized: "稍後提醒")).lineLimit(1)
                 }
             } compactLeading: {
                 Image(systemName: "alarm.fill").foregroundStyle(.orange)
