@@ -120,13 +120,15 @@ final class AlarmSchedulerTests: XCTestCase {
     func testNeverCancelsEntriesNotOwnedByAlarm() async throws {
         let engine = MockEngine()
         let scheduler = makeScheduler(engine)
-        var alarm = AlarmSpec(hour: 7, minute: 30, systemIDs: ["owned-1"])
+        let (owned, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        let (unrelated, _) = try await scheduler.apply(AlarmSpec(hour: 8, minute: 30))
+        var alarm = owned
         alarm.isEnabled = false
-
         _ = try await scheduler.apply(alarm)
-
         let cancelled = await engine.cancelledIDs
-        XCTAssertEqual(cancelled, ["owned-1"])
+        XCTAssertEqual(cancelled, owned.systemIDs)
+        let remains = try await engine.isScheduled(systemID: unrelated.systemIDs[0])
+        XCTAssertTrue(remains)
     }
 
     func testScheduleFailurePropagatesAndDoesNotReportSuccess() async {
@@ -154,5 +156,52 @@ final class AlarmSchedulerTests: XCTestCase {
         }
         let cancelled = await engine.cancelledIDs
         XCTAssertTrue(cancelled.isEmpty)
+    }
+
+    func testExpiredLegacyAlarmIsRepairedWithoutCancellingMissingID() async throws {
+        let engine = MockEngine(nativeRecurrence: true, strictCancellation: true)
+        let scheduler = makeScheduler(engine)
+        let legacy = AlarmSpec(hour: 7, minute: 30, weekdays: [.monday], systemIDs: ["expired"])
+        let (updated, result) = try await scheduler.reconcile(legacy)
+        XCTAssertTrue(result.matchesDesired)
+        XCTAssertEqual(updated.nativeRecurring, true)
+        let cancelled = await engine.cancelledIDs
+        XCTAssertTrue(cancelled.isEmpty)
+        let requested = await engine.lastScheduledAlarm
+        XCTAssertEqual(requested?.weekdays, [.monday])
+    }
+
+    func testNativeRecurringAlarmIsPreservedOnForeground() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        let (first, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        let (second, result) = try await scheduler.reconcile(first)
+        XCTAssertEqual(first, second)
+        XCTAssertTrue(result.matchesDesired)
+        let cancelled = await engine.cancelledIDs
+        XCTAssertTrue(cancelled.isEmpty)
+    }
+
+    func testMissingRecurringAlarmIsRecreated() async throws {
+        let engine = MockEngine(nativeRecurrence: true, strictCancellation: true)
+        let scheduler = makeScheduler(engine)
+        let (first, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        await engine.expire(systemID: first.systemIDs[0])
+        let (second, result) = try await scheduler.reconcile(first)
+        XCTAssertNotEqual(first.systemIDs, second.systemIDs)
+        XCTAssertTrue(result.matchesDesired)
+    }
+
+    func testLegacyExistingAlarmIsMigratedOnce() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        var (legacy, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        legacy.nativeRecurring = nil
+        let (migrated, _) = try await scheduler.reconcile(legacy)
+        let (again, _) = try await scheduler.reconcile(migrated)
+        XCTAssertEqual(migrated, again)
+        XCTAssertEqual(migrated.nativeRecurring, true)
+        let cancelled = await engine.cancelledIDs
+        XCTAssertEqual(cancelled, legacy.systemIDs)
     }
 }

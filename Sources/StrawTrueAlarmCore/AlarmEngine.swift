@@ -17,7 +17,12 @@ public enum AlarmEngineError: Error, Equatable, Sendable {
 /// and `isScheduled` is the read-back used to verify every change.
 public protocol AlarmEngine: Sendable {
     var provenance: Provenance { get }
-    func schedule(alarmID: UUID, label: String, fireDate: Date) async throws -> String
+    var supportsNativeRecurrence: Bool { get }
+    func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String
     func cancel(systemID: String) async throws
     func isScheduled(systemID: String) async throws -> Bool
+}
+
+public extension AlarmEngine {
+    var supportsNativeRecurrence: Bool { false }
 }

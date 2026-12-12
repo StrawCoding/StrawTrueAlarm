@@ -17,6 +17,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var isEnabled: Bool
     /// Identifiers returned by the engine when this alarm was scheduled.
     public var systemIDs: [String]
+    /// Nil for legacy records; true only after native recurrence has been verified.
+    public var nativeRecurring: Bool? = nil
 
     public init(
         id: UUID = UUID(),

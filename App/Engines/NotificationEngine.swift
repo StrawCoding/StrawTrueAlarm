@@ -13,10 +13,11 @@ struct NotificationEngine: AlarmEngine {
 
     private var center: UNUserNotificationCenter { .current() }
 
-    func schedule(alarmID: UUID, label: String, fireDate: Date) async throws -> String {
+    func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String {
         try await ensureAuthorized()
+        let label = alarm.label
 
-        let systemID = "sta-\(alarmID.uuidString)-\(Int(fireDate.timeIntervalSince1970))"
+        let systemID = "sta-\(alarm.id.uuidString)-\(Int(fireDate.timeIntervalSince1970))"
         var added: [String] = []
         do {
             for index in 0..<Self.burstCount {

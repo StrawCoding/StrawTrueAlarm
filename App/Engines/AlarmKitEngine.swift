@@ -9,18 +9,20 @@ import StrawTrueAlarmCore
 struct StrawAlarmMetadata: AlarmMetadata {}
 
 /// iOS 26+ engine backed by the system AlarmKit. Each alarm uses the app's own UUID as its system ID.
-/// Recurrence is re-computed by the scheduler on launch and on foreground, not by AlarmKit.
+/// Recurrence is owned by AlarmKit; the scheduler preserves verified recurring entries.
 /// Unverified against a real device: see docs/MILESTONES.md (M0).
 @available(iOS 26.1, *)
 struct AlarmKitEngine: AlarmEngine {
     let provenance: Provenance = .system
+    let supportsNativeRecurrence = true
 
-    func schedule(alarmID: UUID, label: String, fireDate: Date) async throws -> String {
+    func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String {
         let state = try await AlarmManager.shared.requestAuthorization()
         guard state == .authorized else {
             throw AlarmEngineError.permissionDenied
         }
 
+        let label = alarm.label
         let alert = AlarmPresentation.Alert(
             title: LocalizedStringResource(stringLiteral: label.isEmpty ? "鬧鐘" : label)
         )
@@ -29,12 +31,26 @@ struct AlarmKitEngine: AlarmEngine {
             metadata: StrawAlarmMetadata(),
             tintColor: .orange
         )
+        let selected = alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays
+        let days: [Locale.Weekday] = Weekday.allCases.filter { selected.contains($0) }.map { day in
+            switch day {
+            case .sunday: return .sunday
+            case .monday: return .monday
+            case .tuesday: return .tuesday
+            case .wednesday: return .wednesday
+            case .thursday: return .thursday
+            case .friday: return .friday
+            case .saturday: return .saturday
+            }
+        }
+        let time = Alarm.Schedule.Relative.Time(hour: alarm.hour, minute: alarm.minute)
+        let relative = Alarm.Schedule.Relative(time: time, repeats: .weekly(days))
         let configuration = AlarmManager.AlarmConfiguration<StrawAlarmMetadata>.alarm(
-            schedule: .fixed(fireDate),
+            schedule: .relative(relative),
             attributes: attributes
         )
-        _ = try await AlarmManager.shared.schedule(id: alarmID, configuration: configuration)
-        return alarmID.uuidString
+        _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration)
+        return alarm.id.uuidString
     }
 
     func cancel(systemID: String) async throws {

@@ -9,25 +9,40 @@ public actor MockEngine: AlarmEngine {
     private var failNextSchedule = false
     private var sequence = 0
 
-    public init() {}
+    public nonisolated let supportsNativeRecurrence: Bool
+    public private(set) var lastScheduledAlarm: AlarmSpec?
+    private let strictCancellation: Bool
+
+    public init(nativeRecurrence: Bool = false, strictCancellation: Bool = false) {
+        self.supportsNativeRecurrence = nativeRecurrence
+        self.strictCancellation = strictCancellation
+    }
+
+    public func expire(systemID: String) {
+        scheduled.removeValue(forKey: systemID)
+    }
 
     public func injectScheduleFailure() {
         failNextSchedule = true
     }
 
-    public func schedule(alarmID: UUID, label: String, fireDate: Date) async throws -> String {
+    public func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String {
         if failNextSchedule {
             failNextSchedule = false
             throw AlarmEngineError.scheduleFailed("injected")
         }
+        lastScheduledAlarm = alarm
         sequence += 1
-        let systemID = "mock-\(alarmID.uuidString)-\(sequence)"
+        let systemID = "mock-\(alarm.id.uuidString)-\(sequence)"
         scheduled[systemID] = fireDate
         return systemID
     }
 
     public func cancel(systemID: String) async throws {
         cancelledIDs.append(systemID)
+        if strictCancellation && scheduled[systemID] == nil {
+            throw AlarmEngineError.unknownSystemID(systemID)
+        }
         scheduled.removeValue(forKey: systemID)
     }
 

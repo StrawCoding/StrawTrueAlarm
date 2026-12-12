@@ -11,6 +11,7 @@ final class AppModel: ObservableObject {
     let engineName: String
     private let scheduler: AlarmScheduler
     private let store: AlarmStore
+    private var operationInProgress = false
 
     init(store: AlarmStore = AlarmStore(), engine: AlarmEngine? = nil) {
         self.store = store
@@ -49,6 +50,12 @@ final class AppModel: ObservableObject {
     /// Applies an explicit enabled/disabled state, verifies by read-back, then persists.
     /// On failure the stored state is left unchanged, so the UI never shows an unverified change.
     func save(_ edited: AlarmSpec) async {
+        guard !operationInProgress else {
+            message = "鬧鐘正在同步，請再試一次。"
+            return
+        }
+        operationInProgress = true
+        defer { operationInProgress = false }
         do {
             let (updated, outcome) = try await scheduler.apply(edited)
             guard outcome.matchesDesired else {
@@ -65,6 +72,12 @@ final class AppModel: ObservableObject {
 
     /// Disables (cancelling owned system entries) before removing the local record.
     func delete(_ alarm: AlarmSpec) async {
+        guard !operationInProgress else {
+            message = "鬧鐘正在同步，請再試一次。"
+            return
+        }
+        operationInProgress = true
+        defer { operationInProgress = false }
         var off = alarm
         off.isEnabled = false
         do {
@@ -80,15 +93,21 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Re-applies every enabled alarm so the next fire time is current (runs at launch and on foreground).
+    /// Migrates legacy alarms and repairs missing entries; preserves healthy native recurrence.
     func reconcile() async {
+        guard !operationInProgress else { return }
+        operationInProgress = true
+        defer { operationInProgress = false }
+        if message?.hasPrefix("重新排程失敗") == true { message = nil }
         var changed = false
         for alarm in alarms where alarm.isEnabled {
             do {
-                let (updated, outcome) = try await scheduler.apply(alarm)
+                let (updated, outcome) = try await scheduler.reconcile(alarm)
                 if outcome.matchesDesired {
-                    upsert(updated)
-                    changed = true
+                    if updated != alarm {
+                        upsert(updated)
+                        changed = true
+                    }
                 } else {
                     message = "部分鬧鐘讀回不符，請檢查狀態頁。"
                 }

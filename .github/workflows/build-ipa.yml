@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run core regression tests
+        run: swift test
+
       - name: Generate Xcode project
         run: |
           brew install xcodegen
