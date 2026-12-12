@@ -298,4 +298,13 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertNil(AlarmSpec(hour: 7, minute: 0, volumePercent: 40).soundFilename)
         XCTAssertEqual(AlarmSpec(hour: 7, minute: 0, tone: .bell).soundFilename, "sta-bell.wav")
     }
+
+    func testImportedSoundRoundTripAndVolume() throws {
+        let id = UUID()
+        let alarm = AlarmSpec(hour: 7, minute: 0, volumePercent: 40, importedSoundID: id, importedSoundName: "My ringtone")
+        let restored = try JSONDecoder().decode(AlarmSpec.self, from: JSONEncoder().encode(alarm))
+        XCTAssertEqual(restored.soundFilename, "sta-import-\(id.uuidString)-40.caf")
+        XCTAssertEqual(restored.importedSoundName, "My ringtone")
+        XCTAssertEqual(restored.effectiveVolume, 40)
+    }
 }

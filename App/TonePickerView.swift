@@ -1,22 +1,27 @@
 import SwiftUI
 import AVFoundation
+import UniformTypeIdentifiers
 import StrawTrueAlarmCore
 
 struct TonePickerView: View {
-    @Binding var selection: AlarmTone
-    @Binding var volume: Int?
+    @Binding var alarm: AlarmSpec
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVAudioPlayer?
     @State private var previewError: String?
+    @State private var importing = false
+    @State private var library: [ImportedAlarmSound] = []
+    private var canAdjust: Bool { alarm.importedSoundID != nil || alarm.selectedTone != .system }
+
     var body: some View {
         List {
-            Section("選擇鈴聲") {
+            Section("內建鈴聲") {
                 ForEach(AlarmTone.allCases, id: \.self) { tone in
                     HStack {
                         Button {
-                            selection = tone
-                            if tone == .system { volume = nil }
                             stop()
+                            alarm.tone = tone
+                            alarm.importedSoundID = nil; alarm.importedSoundName = nil
+                            if tone == .system { alarm.volumePercent = nil }
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
@@ -24,48 +29,71 @@ struct TonePickerView: View {
                                     Text(tone.detail).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if selection == tone { Image(systemName: "checkmark").foregroundStyle(AlarmTheme.accent) }
+                                if alarm.importedSoundID == nil && alarm.selectedTone == tone { Image(systemName: "checkmark").foregroundStyle(AlarmTheme.accent) }
                             }.contentShape(Rectangle())
                         }.buttonStyle(.plain)
                         if tone.filename != nil {
-                            Button { preview(tone) } label: {
-                                Image(systemName: "play.circle").font(.title2)
-                            }.buttonStyle(.borderless).accessibilityLabel("試聽\(tone.title)")
+                            Button {
+                                preview(AlarmSpec(hour: 0, minute: 0, tone: tone, volumePercent: alarm.volumePercent))
+                            } label: { Image(systemName: "play.circle").font(.title2) }.buttonStyle(.borderless)
                         }
                     }
                 }
             }
+            Section("我的鈴聲") {
+                Button("從檔案匯入", systemImage: "square.and.arrow.down") { stop(); importing = true }
+                ForEach(library) { item in
+                    HStack {
+                        Button {
+                            stop(); alarm.importedSoundID = item.id; alarm.importedSoundName = item.name
+                        } label: {
+                            HStack {
+                                Text(item.name).foregroundStyle(.primary)
+                                Spacer()
+                                if alarm.importedSoundID == item.id { Image(systemName: "checkmark").foregroundStyle(AlarmTheme.accent) }
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Button {
+                            var draft = alarm; draft.importedSoundID = item.id; preview(draft)
+                        } label: { Image(systemName: "play.circle").font(.title2) }.buttonStyle(.borderless)
+                    }
+                }
+                Text("可匯入你有權使用的原版 Apple 鈴聲檔或其他音訊（29 秒內）。iOS 不開放直接讀取完整時鐘鈴聲庫。").font(.footnote).foregroundStyle(.secondary)
+            }
             Section("音量") {
-                Toggle("使用 iOS 音量", isOn: Binding(get: { volume == nil }, set: { useSystem in
-                    stop()
-                    if useSystem { volume = nil }
-                    else if selection != .system { volume = 80 }
-                })).disabled(selection == .system)
-                if let gain = volume, selection != .system {
+                Toggle("使用 iOS 音量", isOn: Binding(get: { alarm.volumePercent == nil }, set: { useSystem in
+                    stop(); alarm.volumePercent = useSystem ? nil : 80
+                })).disabled(!canAdjust)
+                if let gain = alarm.effectiveVolume {
                     HStack {
                         Image(systemName: "speaker.fill")
-                        Slider(value: Binding(get: { Double(gain) }, set: { volume = Int($0); stop() }), in: 10...100, step: 10)
+                        Slider(value: Binding(get: { Double(gain) }, set: { alarm.volumePercent = Int($0); stop() }), in: 10...100, step: 10)
                         Text("\(gain)%").monospacedDigit().frame(width: 48)
                     }
-                    Button("試聽目前音量", systemImage: "play.circle") { preview(selection) }
                 }
-                Text(selection == .system ? "系統預設鈴聲只能使用 iOS 音量；選擇內建鈴聲即可自訂相對音量。" : "相對音量可調 10–100%，實際最大音量仍由 iOS 控制。")
-                    .font(.footnote).foregroundStyle(.secondary)
+                if canAdjust { Button("試聽目前鈴聲", systemImage: "play.circle") { preview(alarm) } }
+                Text("獨立音量為相對音訊振幅，最大音量由 iOS 控制。").font(.footnote).foregroundStyle(.secondary)
             }
             Section {
                 Button("停止試聽", systemImage: "stop.circle") { stop() }
                 if let previewError { Text(previewError).foregroundStyle(.orange).font(.caption) }
-                Text("系統預設音效不提供試聽。試聽使用所選音訊，播放音量仍受裝置媒體音量影響。").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("鬧鐘鈴聲")
-            .onDisappear { stop() }
-            .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+        .onAppear { library = AlarmSoundLibrary.list() }
+        .onDisappear { stop() }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
+            do {
+                let item = try AlarmSoundLibrary.importFile(result.get())
+                library = AlarmSoundLibrary.list()
+                alarm.importedSoundID = item.id; alarm.importedSoundName = item.name
+                previewError = nil
+            } catch { previewError = error.localizedDescription }
+        }
     }
-    private func preview(_ tone: AlarmTone) {
-        stop()
-        previewError = nil
-        let spec = AlarmSpec(hour: 0, minute: 0, tone: tone, volumePercent: volume)
-        guard let name = spec.soundFilename, let url = Bundle.main.url(forResource: name, withExtension: nil) else {
+    private func preview(_ spec: AlarmSpec) {
+        stop(); previewError = nil
+        guard let name = spec.soundFilename, let url = AlarmSoundLibrary.url(for: name) else {
             previewError = "找不到鈴聲資源。"; return
         }
         do {

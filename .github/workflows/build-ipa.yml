@@ -57,3 +57,41 @@ jobs:
           name: StrawTrueAlarm-unsigned-ipa
           path: StrawTrueAlarm-unsigned.ipa
           if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: ipa
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: strawtruealarm-public-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: StrawTrueAlarm-unsigned-ipa
+      - name: Generate release icon and source
+        run: |
+          brew install imagemagick
+          bash scripts/generate-app-icon.sh
+          cp App/Assets.xcassets/AppIcon.appiconset/AppIcon.png AppIcon.png
+          python3 scripts/generate-source.py
+      - name: Publish verified build and SideStore source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$(python3 -c 'import json; print("v"+json.load(open("source.json"))["apps"][0]["versions"][0]["version"])')"
+          # Never overwrite an already published version. Bump the version for each release.
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -Fx false; then
+            echo "$TAG already published; bump the version for another release."
+            exit 0
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" StrawTrueAlarm-unsigned.ipa AppIcon.png source.json --clobber
+          else
+            gh release create "$TAG" StrawTrueAlarm-unsigned.ipa AppIcon.png source.json --target "$GITHUB_SHA" --draft --title "StrawTrueAlarm $TAG" --notes "Unsigned iOS IPA. Install or update using your own SideStore signing identity."
+          fi
+          gh release edit "$TAG" --draft=false --latest

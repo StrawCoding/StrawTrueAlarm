@@ -2,11 +2,24 @@ import SwiftUI
 import StrawTrueAlarmCore
 
 struct AlarmListView: View {
+    var body: some View { NavigationStack { AlarmCollectionView(group: nil) } }
+}
+
+struct AlarmCollectionView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let group: String?
     @State private var editor: Editor?
     @State private var pendingDelete: AlarmSpec?
     @State private var search = ""
     @State private var filter = Filter.all
+    @State private var selecting = false
+    @State private var selected = Set<UUID>()
+    @State private var moving = false
+    @State private var rename = false
+    @State private var newName = ""
+    @State private var removing = false
+    @State private var createEmpty = false
     @AppStorage("alarmSort") private var sort = "time"
     enum Filter: String, CaseIterable { case all = "全部", enabled = "啟用", disabled = "停用" }
     struct Editor: Identifiable {
@@ -15,72 +28,133 @@ struct AlarmListView: View {
         let isNew: Bool
     }
 
-    private var visible: [AlarmSpec] {
+    private var matching: [AlarmSpec] {
         model.alarms.filter { alarm in
-            (filter == .all || (filter == .enabled) == alarm.isEnabled)
-            && (search.isEmpty || "\(alarm.displayName) \(alarm.timeText) \(alarm.repeatText) \(alarm.group ?? "") \(alarm.selectedTone.title)".localizedCaseInsensitiveContains(search))
+            (group == nil || alarm.group == group)
+            && (filter == .all || (filter == .enabled) == alarm.isEnabled)
+            && (search.isEmpty || "\(alarm.displayName) \(alarm.timeText) \(alarm.repeatText) \(alarm.group ?? "") \(alarm.soundTitle)".localizedCaseInsensitiveContains(search))
         }.sorted { a, b in
             if sort == "enabled", a.isEnabled != b.isEnabled { return a.isEnabled }
             if a.timeText == b.timeText { return a.id.uuidString < b.id.uuidString }
             return a.timeText < b.timeText
         }
     }
+    private var visible: [AlarmSpec] {
+        group == nil && !selecting ? matching.filter { $0.group == nil } : matching
+    }
+    private var folders: [String] {
+        guard group == nil, !selecting else { return [] }
+        return model.groups.filter { name in
+            (search.isEmpty && filter == .all) || matching.contains { $0.group == name }
+            || (filter == .all && name.localizedCaseInsensitiveContains(search))
+        }
+    }
+    private var groupAlarms: [AlarmSpec] { model.alarms.filter { $0.group == group } }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    hero
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if group == nil && !selecting { hero }
+                if let group, !selecting { groupControls(group) }
+                Picker("篩選", selection: $filter) {
+                    ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+                if !folders.isEmpty {
+                    Text("群組").font(.headline)
+                    LazyVStack(spacing: 10) {
+                        ForEach(folders, id: \.self) { folder in folderCard(folder) }
+                    }
+                }
+                if selecting {
                     HStack {
-                        Text("我的鬧鐘").font(.title2.bold())
+                        Text("已選取 \(selected.count) 筆").font(.subheadline.weight(.medium))
                         Spacer()
-                        Text("\(model.alarms.filter { $0.isEnabled }.count) / \(model.alarms.count) 啟用")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Button("全選顯示項目") { selected.formUnion(visible.map(\.id)) }.font(.subheadline)
                     }
-                    Picker("篩選", selection: $filter) {
-                        ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.segmented)
-                    if visible.isEmpty {
-                        ContentUnavailableView(search.isEmpty ? "沒有符合的鬧鐘" : "找不到鬧鐘", systemImage: "alarm", description: Text("使用右上角的＋新增，或調整篩選。"))
-                    } else {
-                        LazyVStack(spacing: 12) {
-                            ForEach(visible) { alarm in alarmCard(alarm) }
-                        }
+                } else if group == nil && !visible.isEmpty { Text("鬧鐘").font(.headline) }
+                if visible.isEmpty && folders.isEmpty {
+                    ContentUnavailableView("沒有鬧鐘", systemImage: "alarm", description: Text("點右上角＋新增鬧鐘，或調整篩選。"))
+                } else {
+                    LazyVStack(spacing: 10) {
+                        ForEach(visible) { alarm in alarmCard(alarm) }
                     }
-                    if model.messageIsError, let message = model.message {
-                        Label(message, systemImage: model.messageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                            .font(.footnote).foregroundStyle(model.messageIsError ? Color.orange : Color.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }.padding(16)
-            }
-            .background(AlarmTheme.background)
-            .navigationTitle("StrawAlarm")
-            .searchable(text: $search, prompt: "搜尋名稱或時間")
-            .refreshable { await model.reconcile() }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                }
+                if model.messageIsError, let message = model.message {
+                    Label(message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                }
+            }.padding(16)
+        }
+        .background(AlarmTheme.background)
+        .navigationTitle(group ?? "鬧鐘")
+        .searchable(text: $search, prompt: "搜尋鬧鐘或群組")
+        .refreshable { await model.reconcile() }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if selecting {
+                    Button("完成") { selecting = false; selected.removeAll() }
+                } else if group == nil {
                     Menu {
+                        Button { selecting = true } label: { Label("選取鬧鐘", systemImage: "checkmark.circle") }
+                        Button { newName = ""; createEmpty = true } label: { Label("新增群組", systemImage: "folder.badge.plus") }
                         Picker("排序", selection: $sort) {
                             Text("依時間").tag("time")
                             Text("啟用優先").tag("enabled")
                         }
-                        Button { Task { await model.reconcile() } } label: { Label("同步排程", systemImage: "arrow.clockwise") }
-                    } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("管理鬧鐘")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { add(AlarmSpec(hour: 7, minute: 0)) } label: { Image(systemName: "plus.circle.fill").font(.title2) }
-                        .accessibilityLabel("新增鬧鐘")
+                    } label: { Image(systemName: "ellipsis.circle") }
                 }
             }
-            .sheet(item: $editor) { item in AlarmEditView(alarm: item.alarm, isNew: item.isNew) }
-            .alert("刪除鬧鐘？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
-                Button("取消", role: .cancel) { pendingDelete = nil }
-                Button("刪除", role: .destructive) {
-                    if let alarm = pendingDelete { Task { await model.delete(alarm) } }
-                    pendingDelete = nil
+            ToolbarItem(placement: .topBarTrailing) {
+                if !selecting {
+                    Menu {
+                        Button { add(AlarmSpec(hour: 7, minute: 0, group: group)) } label: { Label("新增鬧鐘", systemImage: "plus") }
+                        Button { selecting = true } label: { Label("選取鬧鐘", systemImage: "checkmark.circle") }
+                        if group == nil {
+                            Button { newName = ""; createEmpty = true } label: { Label("新增群組", systemImage: "folder.badge.plus") }
+                        } else {
+                            Button { newName = group ?? ""; rename = true } label: { Label("重新命名", systemImage: "pencil") }
+                            Button(role: .destructive) { removing = true } label: { Label("移除群組", systemImage: "folder.badge.minus") }
+                        }
+                    } label: { Image(systemName: "plus.circle.fill").font(.title2) }
+                    .accessibilityLabel("新增及管理")
                 }
-            } message: { Text("將取消這筆 App 自己建立的系統排程。") }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                HStack {
+                    Button { moving = true } label: { Label("移至群組", systemImage: "folder") }.buttonStyle(.borderedProminent)
+                    Spacer()
+                    Button("開啟") { Task { await model.setAlarms(selected, enabled: true) } }.buttonStyle(.bordered)
+                    Button("關閉") { Task { await model.setAlarms(selected, enabled: false) } }.buttonStyle(.bordered)
+                }.disabled(selected.isEmpty || model.isBusy).padding(12).background(.regularMaterial)
+            }
+        }
+        .sheet(item: $editor) { item in AlarmEditView(alarm: item.alarm, isNew: item.isNew) }
+        .sheet(isPresented: $moving) {
+            GroupMoveSheet(ids: selected) {
+                moving = false; selecting = false; selected.removeAll()
+            }
+        }
+        .alert("新增群組", isPresented: $createEmpty) {
+            TextField("群組名稱", text: $newName)
+            Button("取消", role: .cancel) {}
+            Button("建立") { _ = model.moveAlarms([], to: newName, create: true) }
+        }
+        .alert("重新命名群組", isPresented: $rename) {
+            TextField("群組名稱", text: $newName)
+            Button("取消", role: .cancel) {}
+            Button("儲存") { if let group, model.renameGroup(group, to: newName) { dismiss() } }
+        }
+        .alert("移除群組？", isPresented: $removing) {
+            Button("取消", role: .cancel) {}
+            Button("移除", role: .destructive) { if let group { model.removeGroup(group); if !model.groups.contains(group) { dismiss() } } }
+        } message: { Text("鬧鐘會移回首頁，不會刪除或停用。") }
+        .alert("刪除鬧鐘？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("取消", role: .cancel) { pendingDelete = nil }
+            Button("刪除", role: .destructive) {
+                if let alarm = pendingDelete { Task { await model.delete(alarm) } }
+                pendingDelete = nil
+            }
         }
     }
 
@@ -91,52 +165,115 @@ struct AlarmListView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("下一個鬧鐘").font(.caption).foregroundStyle(.secondary)
                     if let next = model.nextAlarm(after: timeline.date) {
-                        Text(next.date.formatted(.dateTime.weekday().month().day()))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    } else {
-                        Text("沒有排程").font(.subheadline).foregroundStyle(.secondary)
-                    }
+                        Text(next.date.formatted(.dateTime.weekday().month().day())).font(.subheadline).foregroundStyle(.secondary)
+                    } else { Text("沒有排程").font(.subheadline).foregroundStyle(.secondary) }
                 }
                 Spacer()
                 if let next = model.nextAlarm(after: timeline.date) {
                     Text(next.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
                         .font(.system(size: 32, weight: .light, design: .rounded)).monospacedDigit()
                 }
-            }.padding(14)
-                .background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 18))
+            }.padding(14).background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 18))
         }
     }
 
+    private func folderCard(_ name: String) -> some View {
+        let items = model.alarms.filter { $0.group == name }
+        let active = items.filter(\.isEnabled).count
+        return HStack(spacing: 12) {
+            NavigationLink {
+                AlarmGroupsView(name: name)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "folder.fill").font(.title).foregroundStyle(AlarmTheme.accent)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(name).font(.headline)
+                        Text("\(items.count) 個鬧鐘 · \(active) 個啟用").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Menu {
+                Button("全部開啟", systemImage: "checkmark.circle") { Task { await model.setGroup(name, enabled: true) } }
+                Button("全部關閉", systemImage: "power") { Task { await model.setGroup(name, enabled: false) } }
+            } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 44) }.disabled(model.isBusy)
+        }.padding(14).background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func groupControls(_ name: String) -> some View {
+        let active = groupAlarms.filter(\.isEnabled).count
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("\(groupAlarms.count) 個鬧鐘 · \(active) 個啟用").font(.subheadline).foregroundStyle(.secondary)
+            HStack {
+                Button("全部開啟", systemImage: "checkmark.circle") { Task { await model.setGroup(name, enabled: true) } }.buttonStyle(.borderedProminent).disabled(active == groupAlarms.count || model.isBusy)
+                Button("全部關閉", systemImage: "power") { Task { await model.setGroup(name, enabled: false) } }.buttonStyle(.bordered).disabled(active == 0 || model.isBusy)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+            .background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 18))
+    }
+
     private func alarmCard(_ alarm: AlarmSpec) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(spacing: 12) {
+            if selecting {
+                Image(systemName: selected.contains(alarm.id) ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(selected.contains(alarm.id) ? AlarmTheme.accent : .secondary)
+            }
             Button {
-                editor = Editor(alarm: alarm, isNew: false)
+                if selecting {
+                    if selected.contains(alarm.id) { selected.remove(alarm.id) } else { selected.insert(alarm.id) }
+                } else { editor = Editor(alarm: alarm, isNew: false) }
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(alarm.timeText).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
                     Text(alarm.displayName + " · " + alarm.repeatText).font(.subheadline).lineLimit(2)
-                    Text([alarm.group, alarm.selectedTone.title].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                    if alarm.isEnabled && model.verified[alarm.id] == false {
-                        Text("排程失敗").font(.caption).foregroundStyle(.orange)
-                    }
+                    Text([selecting && group == nil ? alarm.group : nil, alarm.soundTitle].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    if alarm.isEnabled && model.verified[alarm.id] == false { Text("排程失敗").font(.caption).foregroundStyle(.orange) }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
-            VStack(spacing: 10) {
+                .accessibilityAddTraits(selecting && selected.contains(alarm.id) ? .isSelected : [])
+            if !selecting {
                 Toggle("啟用 \(alarm.displayName)", isOn: Binding(get: { alarm.isEnabled }, set: { enabled in
-                    var edited = alarm
-                    edited.isEnabled = enabled
-                    if enabled, let date = edited.oneTimeDate, date <= Date(), edited.deleteAfterFire == true {
-                        editor = Editor(alarm: edited, isNew: false)
-                    } else { Task { await model.save(edited) } }
+                    var edited = alarm; edited.isEnabled = enabled
+                    if enabled, let date = edited.oneTimeDate, date <= Date(), edited.deleteAfterFire == true { editor = Editor(alarm: edited, isNew: false) }
+                    else { Task { await model.save(edited) } }
                 })).labelsHidden().disabled(model.isBusy)
                 Menu {
-                    Button { editor = Editor(alarm: alarm, isNew: false) } label: { Label("編輯", systemImage: "pencil") }
-                    Button { add(alarm.duplicate()) } label: { Label("複製", systemImage: "plus.square.on.square") }
-                    Button(role: .destructive) { pendingDelete = alarm } label: { Label("刪除", systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 30) }
-                    .accessibilityLabel("鬧鐘選單")
+                    Button("編輯", systemImage: "pencil") { editor = Editor(alarm: alarm, isNew: false) }
+                    Button("複製", systemImage: "plus.square.on.square") { add(alarm.duplicate()) }
+                    Button("移至群組", systemImage: "folder") { selected = [alarm.id]; moving = true }
+                    Button("刪除", systemImage: "trash", role: .destructive) { pendingDelete = alarm }
+                } label: { Image(systemName: "ellipsis").frame(width: 30, height: 44) }
             }
-        }.padding(16).background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 20))
+        }.padding(14).background(AlarmTheme.panel, in: RoundedRectangle(cornerRadius: 20))
     }
     private func add(_ alarm: AlarmSpec) { editor = Editor(alarm: alarm, isNew: true) }
+}
+
+struct GroupMoveSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let ids: Set<UUID>
+    let onSuccess: () -> Void
+    @State private var name = ""
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("建立新群組") {
+                    TextField("群組名稱", text: $name)
+                    Button("建立並加入 \(ids.count) 筆鬧鐘", systemImage: "folder.badge.plus") { move(name, create: true) }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                Section("移至既有群組") {
+                    ForEach(model.groups, id: \.self) { group in
+                        Button { move(group) } label: { Label(group, systemImage: "folder") }
+                    }
+                    Button("移回首頁（未分類）", systemImage: "tray") { move(nil) }
+                }
+                if model.messageIsError, let message = model.message { Section { Text(message).foregroundStyle(.orange) } }
+            }.navigationTitle("移至群組").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
+        }
+    }
+    private func move(_ group: String?, create: Bool = false) {
+        if model.moveAlarms(ids, to: group, create: create) { onSuccess() }
+    }
 }

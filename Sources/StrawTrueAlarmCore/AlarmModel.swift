@@ -29,16 +29,21 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var oneTimeDate: Date? = nil
     public var tone: AlarmTone? = nil
     public var group: String? = nil
+    public var importedSoundID: UUID? = nil
+    public var importedSoundName: String? = nil
     public var selectedTone: AlarmTone { tone ?? .system }
     /// Nil/false retains the one-time alarm after its scheduled occurrence expires.
     public var deleteAfterFire: Bool? = nil
     /// Relative PCM gain, nil means unchanged iOS volume. Only supported for bundled tones.
     public var volumePercent: Int? = nil
     public var effectiveVolume: Int? {
-        guard selectedTone != .system, let volumePercent else { return nil }
+        guard (importedSoundID != nil || selectedTone != .system), let volumePercent else { return nil }
         return min(100, max(10, (volumePercent / 10) * 10))
     }
     public var soundFilename: String? {
+        if let id = importedSoundID {
+            return "sta-import-\(id.uuidString)-\(effectiveVolume ?? 100).caf"
+        }
         guard let gain = effectiveVolume, gain != 100 else { return selectedTone.filename }
         return "sta-\(selectedTone.rawValue)-\(gain).wav"
     }
@@ -63,7 +68,9 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         tone: AlarmTone? = nil,
         group: String? = nil,
         deleteAfterFire: Bool? = nil,
-        volumePercent: Int? = nil
+        volumePercent: Int? = nil,
+        importedSoundID: UUID? = nil,
+        importedSoundName: String? = nil
     ) {
         self.id = id
         self.hour = hour
@@ -77,6 +84,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         self.group = group
         self.deleteAfterFire = deleteAfterFire
         self.volumePercent = volumePercent
+        self.importedSoundID = importedSoundID
+        self.importedSoundName = importedSoundName
     }
 
     public var isValidTime: Bool {

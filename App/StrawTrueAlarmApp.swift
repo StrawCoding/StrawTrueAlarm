@@ -11,7 +11,6 @@ struct StrawTrueAlarmApp: App {
         WindowGroup {
             TabView {
                 AlarmListView().tabItem { Label("鬧鐘", systemImage: "alarm.fill") }
-                AlarmGroupsView().tabItem { Label("群組", systemImage: "square.stack") }
                 StatusView().tabItem { Label("設定", systemImage: "gearshape") }
             }
             .tint(AlarmTheme.accent)

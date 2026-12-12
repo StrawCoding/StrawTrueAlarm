@@ -66,6 +66,10 @@ final class AppModel: ObservableObject {
             }
         }
         do {
+            if let prior, prior.soundFilename != desired.soundFilename, let file = desired.soundFilename,
+               AlarmSoundLibrary.url(for: file) == nil {
+                throw AlarmEngineError.scheduleFailed("找不到所選鈴聲，請重新選擇。")
+            }
             let (updated, outcome) = try await scheduler.apply(desired)
             guard outcome.matchesDesired else {
                 throw AlarmEngineError.scheduleFailed("系統回讀不符，請重新同步。")
@@ -96,6 +100,52 @@ final class AppModel: ObservableObject {
         persistGroups()
         report("已新增群組")
     }
+    /// Group changes are metadata only: never cancel or recreate a running alarm.
+    @discardableResult
+    func moveAlarms(_ ids: Set<UUID>, to destination: String?, create: Bool = false) -> Bool {
+        guard !isBusy else { return false }
+        let name = destination?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let name {
+            guard !name.isEmpty, name.count <= 40,
+                  create ? !groups.contains(where: { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }) : groups.contains(name)
+            else { report("群組名稱無效或已存在。", error: true); return false }
+        }
+        let next = alarms.map { alarm -> AlarmSpec in
+            guard ids.contains(alarm.id) else { return alarm }
+            var copy = alarm; copy.group = name; return copy
+        }
+        do {
+            try store.save(next)
+            alarms = next
+            if create, let name { groups.append(name); persistGroups() }
+            report("已更新群組")
+            return true
+        } catch { report("群組更新失敗：\(error.localizedDescription)", error: true); return false }
+    }
+
+    @discardableResult
+    func renameGroup(_ old: String, to new: String) -> Bool {
+        guard !isBusy, groups.contains(old) else { return false }
+        let name = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name == old { return true }
+        guard !name.isEmpty, name.count <= 40, !groups.contains(where: { $0 != old && $0.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
+            report("群組名稱無效或已存在。", error: true); return false
+        }
+        let next = alarms.map { alarm -> AlarmSpec in
+            var copy = alarm
+            if copy.group == old { copy.group = name }
+            return copy
+        }
+        do {
+            try store.save(next)
+            alarms = next
+            groups = groups.map { $0 == old ? name : $0 }
+            persistGroups()
+            report("已重新命名")
+            return true
+        } catch { report("群組更新失敗：\(error.localizedDescription)", error: true); return false }
+    }
+
     func removeGroup(_ name: String) {
         guard !isBusy else { return }
         let previous = alarms
@@ -112,7 +162,11 @@ final class AppModel: ObservableObject {
     }
     func setGroup(_ group: String?, enabled: Bool) async {
         guard !isBusy else { return }
-        let targets = alarms.filter { $0.group == group && $0.isEnabled != enabled }
+        await setAlarms(Set(alarms.filter { $0.group == group }.map(\.id)), enabled: enabled, label: group ?? "未分類")
+    }
+    func setAlarms(_ ids: Set<UUID>, enabled: Bool, label: String = "所選鬧鐘") async {
+        guard !isBusy else { return }
+        let targets = alarms.filter { ids.contains($0.id) && $0.isEnabled != enabled }
         guard !targets.isEmpty else { report("群組已符合設定"); return }
         isBusy = true
         defer { isBusy = false }
@@ -123,7 +177,7 @@ final class AppModel: ObservableObject {
             if await performSave(alarm) { succeeded += 1 }
             else { failures.append("\(alarm.timeText) \(alarm.displayName)：\(message ?? "未知錯誤")") }
         }
-        let result = "\(group ?? "未分類")：\(enabled ? "啟用" : "停用") \(succeeded)/\(targets.count) 筆"
+        let result = "\(label)：\(enabled ? "啟用" : "停用") \(succeeded)/\(targets.count) 筆"
         report(([result] + failures).joined(separator: "\n"), error: !failures.isEmpty)
     }
     private func persistGroups() {

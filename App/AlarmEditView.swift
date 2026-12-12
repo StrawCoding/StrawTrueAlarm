@@ -69,9 +69,9 @@ struct AlarmEditView: View {
                 }
                 Section("鈴聲與分類") {
                     NavigationLink {
-                        TonePickerView(selection: Binding(get: { draft.selectedTone }, set: { draft.tone = $0; if $0 == .system { draft.volumePercent = nil } }), volume: $draft.volumePercent)
+                        TonePickerView(alarm: $draft)
                     } label: {
-                        LabeledContent("鬧鐘鈴聲", value: draft.selectedTone.title)
+                        LabeledContent("鬧鐘鈴聲", value: draft.soundTitle)
                     }
                     if let volume = draft.effectiveVolume {
                         LabeledContent("音量", value: "\(volume)%（相對）")

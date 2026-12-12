@@ -3,6 +3,7 @@ import StrawTrueAlarmCore
 
 extension AlarmSpec {
     var displayName: String { label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "鬧鐘" : label }
+    var soundTitle: String { importedSoundID == nil ? selectedTone.title : importedSoundName ?? "匯入鈴聲" }
     var timeText: String { String(format: "%02d:%02d", hour, minute) }
     var repeatText: String {
         if let oneTimeDate { return isEnabled || oneTimeDate > Date() ? "單次・" + oneTimeDate.formatted(.dateTime.month().day()) : "單次" }
@@ -14,7 +15,7 @@ extension AlarmSpec {
     }
     var orderedDays: [Weekday] { [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] }
     func duplicate() -> AlarmSpec {
-        AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, label: label, isEnabled: isEnabled, oneTimeDate: oneTimeDate, tone: tone, group: group, deleteAfterFire: deleteAfterFire, volumePercent: volumePercent)
+        AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, label: label, isEnabled: isEnabled, oneTimeDate: oneTimeDate, tone: tone, group: group, deleteAfterFire: deleteAfterFire, volumePercent: volumePercent, importedSoundID: importedSoundID, importedSoundName: importedSoundName)
     }
 }
 extension Weekday {

@@ -2,6 +2,13 @@
 
 原生 SwiftUI iOS 鬧鐘，以 IPA 側載安裝。iOS 26.1+ 使用 AlarmKit，較舊版本使用本機通知後備。
 
+## v0.5.0
+- 群組整合在鬧鐘首頁，點擊資料夾查看單獨群組頁面；群組內外支援多選、移動、新建群組、批量啟停。
+- 群組移動與重新命名僅更新本機分類，不重排原有鬧鐘。
+- 支援從檔案匯入合法取得的鈴聲（29 秒內），轉為 CAF 並建立獨立相對音量版本。不讀取或散布 Apple 私有系統音檔。
+- SideStore 更新來源：`https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.json`（首次成功公開 Release 後可用）。CI 依已編譯 IPA 的實際版本與大小生成來源並發布。
+- 免費簽署限制仍適用；SideStore 真機更新與匯入鈴聲響鈴需驗證。
+
 ## v0.4.1
 - 新增 Ember Clock 原創 App Icon：深石墨底、暖橘色鬧鐘與簡潔指針。
 - 可編輯向量原稿：[`design/AppIcon.svg`](design/AppIcon.svg)。本機先安裝 `brew install xcodegen imagemagick`，執行 `python3 scripts/generate-tones.py` 與 `bash scripts/generate-app-icon.sh`，再執行 `xcodegen generate`。
