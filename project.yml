@@ -22,8 +22,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.5.2"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "0.5.3"
+        CFBundleVersion: "10"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

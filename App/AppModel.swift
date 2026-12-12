@@ -164,25 +164,31 @@ final class AppModel: ObservableObject {
             report("群組更新失敗：\(error.localizedDescription)", error: true)
         }
     }
-    /// Skip exactly one future occurrence for recurring alarms; one-time alarms
-    /// are unaffected by the skip option in mixed selections.
-    func skipNext(_ ids: Set<UUID>) async {
-        guard !isBusy else { return }
-        let targets = alarms.filter { ids.contains($0.id) && $0.isEnabled && $0.oneTimeDate == nil && $0.skippedOccurrence == nil }
-        guard !targets.isEmpty else { return }
+    /// Do not replace a healthy repeating schedule with a finite bridge.
+    @discardableResult
+    func keepRecurringAlarms(_ ids: Set<UUID>) async -> Bool {
+        guard !isBusy else { return false }
         isBusy = true
         defer { isBusy = false }
+        let targets = alarms.filter { ids.contains($0.id) && $0.isEnabled && $0.oneTimeDate == nil }
         var failures: [String] = []
-        var count = 0
-        for var alarm in targets {
-            guard let date = NextFireCalculator.nextFire(for: alarm, after: Date(), calendar: .current) else {
-                failures.append("\(alarm.displayName)：找不到下一次排程"); continue
+        for alarm in targets {
+            do {
+                let (updated, outcome) = try await scheduler.keepRecurrence(alarm)
+                guard outcome.matchesDesired && updated.nativeRecurring == true else {
+                    throw AlarmEngineError.scheduleFailed("無法確認後續重複排程。")
+                }
+                upsert(updated)
+                verified[updated.id] = true
+            } catch {
+                verified[alarm.id] = try? await scheduler.isScheduled(alarm)
+                failures.append("\(alarm.displayName)：\(error.localizedDescription)")
             }
-            alarm.skippedOccurrence = date
-            if await performSave(alarm) { count += 1 }
-            else { failures.append("\(alarm.displayName)：\(message ?? "未知錯誤")") }
         }
-        report((["已略過 \(count)/\(targets.count) 筆下一次鬧鐘"] + failures).joined(separator: "\n"), error: !failures.isEmpty)
+        do { try store.save(alarms) }
+        catch { failures.append("儲存失敗：\(error.localizedDescription)") }
+        report(failures.isEmpty ? "已保留後續排程" : failures.joined(separator: "\n"), error: !failures.isEmpty)
+        return failures.isEmpty
     }
 
     func setGroup(_ group: String?, enabled: Bool) async {

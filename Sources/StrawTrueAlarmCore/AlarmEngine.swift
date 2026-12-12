@@ -28,8 +28,12 @@ public protocol AlarmEngine: Sendable {
     func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String
     func cancel(systemID: String) async throws
     func isScheduled(systemID: String) async throws -> Bool
+    func stopCurrentOccurrence(systemID: String) async throws
 }
 
 public extension AlarmEngine {
     var supportsNativeRecurrence: Bool { false }
+    func stopCurrentOccurrence(systemID: String) async throws {
+        throw AlarmEngineError.scheduleFailed("不支援停止當次響鈴。")
+    }
 }

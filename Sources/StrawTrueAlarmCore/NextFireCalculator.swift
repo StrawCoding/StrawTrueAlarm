@@ -7,8 +7,6 @@ public enum NextFireCalculator {
         guard alarm.isEnabled, alarm.isValidTime else { return nil }
         if let fixed = alarm.oneTimeDate { return fixed > date ? fixed : nil }
 
-        let date = max(date, alarm.skippedOccurrence ?? date)
-
         func components(weekday: Weekday?) -> DateComponents {
             var c = DateComponents()
             c.hour = alarm.hour

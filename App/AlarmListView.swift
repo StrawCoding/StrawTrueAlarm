@@ -24,7 +24,7 @@ struct AlarmCollectionView: View {
     struct Shutdown: Identifiable {
         let id = UUID()
         let ids: Set<UUID>
-        let canSkip: Bool
+        let canKeep: Bool
         let includesOneTime: Bool
     }
     @AppStorage("alarmSort") private var sort = "time"
@@ -138,13 +138,13 @@ struct AlarmCollectionView: View {
             }
         }
         .confirmationDialog("關閉鬧鐘", isPresented: Binding(get: { shutdown != nil }, set: { if !$0 { shutdown = nil } }), titleVisibility: .visible, presenting: shutdown) { request in
-            if request.canSkip {
-                Button("僅略過下一次，之後恢復") { Task { await model.skipNext(request.ids) } }
+            if request.canKeep {
+                Button("停止當次響鈴，保留後續排程") { Task { await model.keepRecurringAlarms(request.ids) } }
             }
             Button("永久關閉", role: .destructive) { Task { await model.setAlarms(request.ids, enabled: false) } }
             Button("取消", role: .cancel) {}
         } message: { request in
-            Text(request.includesOneTime ? "略過僅適用於重複鬧鐘，單次鬧鐘維持原設定。永久關閉將停用所選鬧鐘。" : "略過下一次後，會先排定之後的一次響鈴；下次開啟 App 同步時恢復完整週期。")
+            Text(request.includesOneTime ? "保留後續只處理重複鬧鐘，單次鬧鐘維持原設定。永久關閉將停用所選鬧鐘。" : "若正在響鈴，可停止當次並保留後續週期。尚未響鈴的鬧鐘會維持原排程，無法事先略過一次。")
         }
         .sheet(item: $editor) { item in AlarmEditView(alarm: item.alarm, isNew: item.isNew) }
         .sheet(isPresented: $moving) {
@@ -242,10 +242,6 @@ struct AlarmCollectionView: View {
                     Text(alarm.timeText).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
                     Text(alarm.displayName + " · " + alarm.repeatText).font(.subheadline).lineLimit(2)
                     Text([selecting && group == nil ? alarm.group : nil, alarm.soundTitle].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                    if alarm.isEnabled, let skipped = alarm.skippedOccurrence {
-                        Text("已略過 \(skipped.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
                     if alarm.isEnabled && model.verified[alarm.id] == false { Text("排程失敗").font(.caption).foregroundStyle(.orange) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -275,13 +271,6 @@ struct AlarmCollectionView: View {
                     else { Task { await model.save(edited) } }
                 })).labelsHidden().disabled(model.isBusy)
                 Menu {
-                    if alarm.skippedOccurrence != nil {
-                        Button("取消略過", systemImage: "arrow.uturn.backward") {
-                            var edited = alarm
-                            edited.skippedOccurrence = nil; edited.skipBridgeDate = nil
-                            Task { await model.save(edited) }
-                        }
-                    }
                     Button("編輯", systemImage: "pencil") { editor = Editor(alarm: alarm, isNew: false) }
                     Button("複製", systemImage: "plus.square.on.square") { add(alarm.duplicate()) }
                     Button("移至群組", systemImage: "folder") { selected = [alarm.id]; moving = true }
@@ -296,7 +285,7 @@ struct AlarmCollectionView: View {
         if recurring.isEmpty {
             Task { await model.setAlarms(ids, enabled: false) }
         } else {
-            shutdown = Shutdown(ids: ids, canSkip: recurring.contains { $0.skippedOccurrence == nil }, includesOneTime: active.contains { $0.oneTimeDate != nil })
+            shutdown = Shutdown(ids: ids, canKeep: model.isNative && !recurring.isEmpty, includesOneTime: active.contains { $0.oneTimeDate != nil })
         }
     }
     private func beginSelection(_ alarm: AlarmSpec) {

@@ -69,6 +69,15 @@ struct AlarmKitEngine: AlarmEngine {
         try AlarmManager.shared.cancel(id: id)
     }
 
+    func stopCurrentOccurrence(systemID: String) async throws {
+        guard let id = UUID(uuidString: systemID) else { throw AlarmEngineError.unknownSystemID(systemID) }
+        guard let entry = try AlarmManager.shared.alarms.first(where: { $0.id == id }) else {
+            throw AlarmEngineError.unknownSystemID(systemID)
+        }
+        if entry.state == .alerting { try AlarmManager.shared.stop(id: id) }
+        // Scheduled alarms are deliberately left untouched.
+    }
+
     func isScheduled(systemID: String) async throws -> Bool {
         guard let id = UUID(uuidString: systemID) else {
             throw AlarmEngineError.unknownSystemID(systemID)

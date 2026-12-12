@@ -308,33 +308,48 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(restored.effectiveVolume, 40)
     }
 
-    func testSkipNextRegistersFollowingOccurrenceAsFixedAndRestores() async throws {
+    func testKeepRecurrenceStopsOnlyCurrentAlertWithoutRescheduling() async throws {
         let engine = MockEngine(nativeRecurrence: true)
         let scheduler = makeScheduler(engine)
-        var (alarm, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
-        let skipped = try XCTUnwrap(NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar))
-        alarm.skippedOccurrence = skipped
-        let (bridge, outcome) = try await scheduler.apply(alarm)
+        let (alarm, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        let id = try XCTUnwrap(alarm.systemIDs.first)
+        await engine.markAlerting(id)
+        let (kept, outcome) = try await scheduler.keepRecurrence(alarm)
+        XCTAssertEqual(kept, alarm)
         XCTAssertTrue(outcome.matchesDesired)
-        XCTAssertEqual(bridge.skipBridgeDate, calendar.date(byAdding: .day, value: 1, to: skipped))
-        XCTAssertEqual(bridge.nativeRecurring, false)
-        let requested = await engine.lastScheduledAlarm
-        XCTAssertEqual(requested?.oneTimeDate, bridge.skipBridgeDate)
-        let (preserved, _) = try await scheduler.reconcile(bridge)
-        XCTAssertEqual(preserved, bridge)
-        let later = skipped.addingTimeInterval(120)
-        let laterScheduler = AlarmScheduler(engine: engine, calendar: calendar, now: { later })
-        let (restored, _) = try await laterScheduler.reconcile(bridge)
-        XCTAssertNil(restored.skippedOccurrence)
-        XCTAssertNil(restored.skipBridgeDate)
-        XCTAssertEqual(restored.nativeRecurring, true)
+        let stopped = await engine.stoppedIDs
+        let cancelled = await engine.cancelledIDs
+        XCTAssertEqual(stopped, [id])
+        XCTAssertTrue(cancelled.isEmpty)
     }
 
-    func testWeeklySkipRetainsSelectedWeekdays() throws {
-        var alarm = AlarmSpec(hour: 7, minute: 30, weekdays: [.monday])
-        let skipped = try XCTUnwrap(NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar))
-        alarm.skippedOccurrence = skipped
-        XCTAssertEqual(NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar),
-                       calendar.date(byAdding: .day, value: 7, to: skipped))
+    func testKeepScheduledRecurrenceDoesNotCancelOrSkipFuture() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        let (alarm, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30, weekdays: [.monday]))
+        let (kept, _) = try await scheduler.keepRecurrence(alarm)
+        XCTAssertEqual(kept, alarm)
+        let stopped = await engine.stoppedIDs
+        let cancelled = await engine.cancelledIDs
+        XCTAssertTrue(stopped.isEmpty)
+        XCTAssertTrue(cancelled.isEmpty)
+        XCTAssertEqual(NextFireCalculator.nextFire(for: kept, after: referenceNow, calendar: calendar),
+                       NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar))
+    }
+
+    func testLegacySkipBridgeMigratesBackToNativeRecurrence() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        var (legacy, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        legacy.skippedOccurrence = referenceNow.addingTimeInterval(5400)
+        legacy.skipBridgeDate = referenceNow.addingTimeInterval(91800)
+        legacy.nativeRecurring = false
+        let (restored, result) = try await scheduler.reconcile(legacy)
+        XCTAssertTrue(result.matchesDesired)
+        XCTAssertEqual(restored.nativeRecurring, true)
+        XCTAssertNil(restored.skippedOccurrence)
+        XCTAssertNil(restored.skipBridgeDate)
+        let request = await engine.lastScheduledAlarm
+        XCTAssertNil(request?.oneTimeDate)
     }
 }

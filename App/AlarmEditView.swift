@@ -96,17 +96,19 @@ struct AlarmEditView: View {
             .navigationTitle(isNew ? "新增鬧鐘" : "編輯鬧鐘")
             .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("關閉鬧鐘", isPresented: $confirmDisable, titleVisibility: .visible) {
-                Button("僅略過下一次，之後恢復") {
-                    var value = prepared
-                    value.isEnabled = true
-                    if let date = NextFireCalculator.nextFire(for: value, after: Date(), calendar: .current) {
-                        value.skippedOccurrence = date
-                        save(value)
+                if model.isNative {
+                    Button("停止當次響鈴，保留後續排程") {
+                        saving = true
+                        Task {
+                            if await model.keepRecurringAlarms([draft.id]) { draft.isEnabled = true; dismiss() }
+                            else { error = model.message ?? "無法確認後續排程。" }
+                            saving = false
+                        }
                     }
                 }
                 Button("永久關閉", role: .destructive) { save(prepared) }
                 Button("取消", role: .cancel) {}
-            } message: { Text("略過後先排定之後的一次響鈴，下次開啟 App 同步時恢復完整週期。") }
+            } message: { Text("保留後續會維持原有設定；若目前正在響鈴則停止當次。未響鈴時不會事先略過。") }
             .interactiveDismissDisabled(saving)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }
@@ -137,7 +139,7 @@ struct AlarmEditView: View {
     private func requestSave() {
         if !isNew, !draft.isEnabled, recurrence != .once,
            let original = model.alarms.first(where: { $0.id == draft.id }),
-           original.isEnabled, original.oneTimeDate == nil, original.skippedOccurrence == nil,
+           original.isEnabled, original.oneTimeDate == nil,
            original.hour == prepared.hour, original.minute == prepared.minute, original.weekdays == prepared.weekdays {
             confirmDisable = true
         } else { save(prepared) }

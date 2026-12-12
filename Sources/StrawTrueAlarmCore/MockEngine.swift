@@ -7,6 +7,8 @@ public actor MockEngine: AlarmEngine {
     private var scheduled: [String: Date] = [:]
     public private(set) var cancelledIDs: [String] = []
     private var failNextSchedule = false
+    private var alerting = Set<String>()
+    public private(set) var stoppedIDs: [String] = []
     private var sequence = 0
 
     public nonisolated let supportsNativeRecurrence: Bool
@@ -44,6 +46,12 @@ public actor MockEngine: AlarmEngine {
             throw AlarmEngineError.unknownSystemID(systemID)
         }
         scheduled.removeValue(forKey: systemID)
+    }
+
+    public func markAlerting(_ id: String) { alerting.insert(id) }
+    public func stopCurrentOccurrence(systemID: String) async throws {
+        guard scheduled[systemID] != nil else { throw AlarmEngineError.unknownSystemID(systemID) }
+        if alerting.remove(systemID) != nil { stoppedIDs.append(systemID) }
     }
 
     public func isScheduled(systemID: String) async throws -> Bool {
