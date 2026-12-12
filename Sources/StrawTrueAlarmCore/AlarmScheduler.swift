@@ -1,9 +1,16 @@
 import Foundation
 
-public enum AlarmSchedulerError: Error, Equatable, Sendable {
+public enum AlarmSchedulerError: LocalizedError, Equatable, Sendable {
     case invalidTime
     case noFutureFire
     case cancellationNotConfirmed(String)
+    public var errorDescription: String? {
+        switch self {
+        case .invalidTime: return "時間格式無效。"
+        case .noFutureFire: return "請選擇未來的響鈴時間。"
+        case .cancellationNotConfirmed: return "無法確認舊鬧鐘已取消。"
+        }
+    }
 }
 
 /// Result of applying an explicit enabled/disabled state, verified by read-back.
@@ -37,6 +44,21 @@ public actor AlarmScheduler {
     /// Preserve an existing native recurring alarm, including an alarm currently ringing.
     /// Legacy fixed schedules are migrated once, after successful system read-back.
     public func reconcile(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
+        if alarm.isEnabled, let fixed = alarm.oneTimeDate {
+            if try await isScheduled(alarm) {
+                return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
+                    scheduledAfterApply: true, provenance: engine.provenance))
+            }
+            if fixed <= now() {
+                var completed = alarm
+                completed.isEnabled = false
+                completed.systemIDs = []
+                completed.nativeRecurring = nil
+                return (completed, ApplyOutcome(alarmID: alarm.id, desiredEnabled: false,
+                    scheduledAfterApply: false, provenance: engine.provenance))
+            }
+            return try await apply(alarm)
+        }
         if alarm.isEnabled, alarm.isValidTime, engine.supportsNativeRecurrence,
            alarm.nativeRecurring == true, alarm.systemIDs.count == 1,
            let id = alarm.systemIDs.first, try await engine.isScheduled(systemID: id) {
@@ -46,8 +68,19 @@ public actor AlarmScheduler {
         return try await apply(alarm)
     }
 
+    public func isScheduled(_ alarm: AlarmSpec) async throws -> Bool {
+        for id in alarm.systemIDs {
+            if try await engine.isScheduled(systemID: id) { return true }
+        }
+        return false
+    }
+
     public func apply(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
         guard alarm.isValidTime else { throw AlarmSchedulerError.invalidTime }
+
+        // Validate before touching existing schedules.
+        let fireDate = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar)
+        if alarm.isEnabled && fireDate == nil { throw AlarmSchedulerError.noFutureFire }
 
         // 1. Remove only entries this app recorded for this alarm.
         var stillScheduled = false
@@ -71,13 +104,13 @@ public actor AlarmScheduler {
 
         // 2. Schedule only when enabled.
         if alarm.isEnabled {
-            guard let fireDate = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar) else {
+            guard let fireDate else {
                 throw AlarmSchedulerError.noFutureFire
             }
             let systemID = try await engine.schedule(alarm: alarm, fireDate: fireDate)
             updated.systemIDs = [systemID]
             stillScheduled = try await engine.isScheduled(systemID: systemID)
-            if stillScheduled { updated.nativeRecurring = engine.supportsNativeRecurrence }
+            if stillScheduled { updated.nativeRecurring = engine.supportsNativeRecurrence && alarm.oneTimeDate == nil }
         }
 
         // 3. Outcome reflects the read-back, not the intended state.

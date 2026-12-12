@@ -204,4 +204,50 @@ final class AlarmSchedulerTests: XCTestCase {
         let cancelled = await engine.cancelledIDs
         XCTAssertEqual(cancelled, legacy.systemIDs)
     }
+
+    func testOneTimeUsesAbsoluteDateAndDoesNotRepeat() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        let future = referenceNow.addingTimeInterval(120)
+        let (scheduled, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30, oneTimeDate: future))
+        XCTAssertEqual(scheduled.nativeRecurring, false)
+        XCTAssertEqual(NextFireCalculator.nextFire(for: scheduled, after: referenceNow, calendar: calendar), future)
+        XCTAssertNil(NextFireCalculator.nextFire(for: scheduled, after: future, calendar: calendar))
+        let (same, _) = try await scheduler.reconcile(scheduled)
+        XCTAssertEqual(same, scheduled)
+        await engine.expire(systemID: scheduled.systemIDs[0])
+        let later = future.addingTimeInterval(1)
+        let laterScheduler = AlarmScheduler(engine: engine, calendar: calendar, now: { later })
+        let (completed, outcome) = try await laterScheduler.reconcile(scheduled)
+        XCTAssertFalse(completed.isEnabled)
+        XCTAssertTrue(outcome.matchesDesired)
+        XCTAssertTrue(completed.systemIDs.isEmpty)
+    }
+
+    func testInvalidOneTimeEditPreservesOldSchedule() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        var (alarm, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        alarm.oneTimeDate = referenceNow.addingTimeInterval(-1)
+        do {
+            _ = try await scheduler.apply(alarm)
+            XCTFail("Expected expired date rejection")
+        } catch {
+            XCTAssertEqual(error as? AlarmSchedulerError, .noFutureFire)
+        }
+        let exists = try await engine.isScheduled(systemID: alarm.systemIDs[0])
+        XCTAssertTrue(exists)
+    }
+
+    func testLegacyJSONDecodesWithoutOneTimeDate() throws {
+        let alarm = AlarmSpec(hour: 7, minute: 30)
+        let data = try JSONEncoder().encode(alarm)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json.removeValue(forKey: "oneTimeDate")
+        json.removeValue(forKey: "nativeRecurring")
+        let legacy = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(AlarmSpec.self, from: legacy)
+        XCTAssertNil(decoded.oneTimeDate)
+        XCTAssertNil(decoded.nativeRecurring)
+    }
 }

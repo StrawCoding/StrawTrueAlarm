@@ -4,71 +4,111 @@ import StrawTrueAlarmCore
 struct AlarmEditView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-
     private let isNew: Bool
     @State private var draft: AlarmSpec
     @State private var time: Date
+    @State private var recurrence: Recurrence
+    @State private var selected: Set<Weekday>
+    @State private var error: String?
+    @State private var saving = false
+
+    enum Recurrence: String, CaseIterable { case once = "單次", daily = "每天", weekdays = "平日", weekend = "週末", custom = "自訂" }
+    static let workdays: Set<Weekday> = [.monday,.tuesday,.wednesday,.thursday,.friday]
+    static let weekends: Set<Weekday> = [.saturday,.sunday]
 
     init(alarm: AlarmSpec, isNew: Bool) {
         self.isNew = isNew
         _draft = State(initialValue: alarm)
-        _time = State(initialValue: Calendar.current.date(
-            bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date())
+        let date = alarm.oneTimeDate ?? Calendar.current.date(bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date()
+        _time = State(initialValue: date)
+        _selected = State(initialValue: alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays)
+        let mode: Recurrence = alarm.oneTimeDate != nil ? .once : alarm.weekdays.isEmpty || alarm.weekdays.count == 7 ? .daily : alarm.weekdays == Self.workdays ? .weekdays : alarm.weekdays == Self.weekends ? .weekend : .custom
+        _recurrence = State(initialValue: mode)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                DatePicker("時間", selection: $time, displayedComponents: .hourAndMinute)
-
-                Section("重複（不選＝每天）") {
-                    ForEach(Weekday.allCases, id: \.self) { weekday in
-                        Toggle(Calendar.current.shortWeekdaySymbols[weekday.rawValue - 1], isOn: binding(for: weekday))
+                Section {
+                    DatePicker("響鈴時間", selection: $time, displayedComponents: .hourAndMinute)
+                        .datePickerStyle(.wheel).labelsHidden()
+                        .frame(maxWidth: .infinity)
+                    if recurrence == .once {
+                        DatePicker("日期", selection: $time, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
                     }
                 }
-
-                Section("名稱") {
-                    TextField("鬧鐘名稱", text: $draft.label)
+                Section("重複方式") {
+                    Picker("週期", selection: $recurrence) {
+                        ForEach(Recurrence.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.pickerStyle(.segmented)
+                    if recurrence == .custom {
+                        HStack(spacing: 5) {
+                            ForEach(draft.orderedDays, id: \.self) { day in
+                                Button {
+                                    if selected.contains(day) { selected.remove(day) } else { selected.insert(day) }
+                                } label: {
+                                    Text(day.shortLabel).font(.subheadline.weight(.semibold))
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .foregroundStyle(selected.contains(day) ? Color.black : Color.primary)
+                                        .background(selected.contains(day) ? AlarmTheme.accent : Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                                }.buttonStyle(.plain).accessibilityLabel("星期\(day.shortLabel)")
+                                    .accessibilityAddTraits(selected.contains(day) ? .isSelected : [])
+                            }
+                        }
+                        if selected.isEmpty { Text("至少選擇一天").foregroundStyle(.orange).font(.caption) }
+                    }
                 }
-
-                Section {
-                    Toggle("啟用", isOn: $draft.isEnabled)
+                Section("鬧鐘設定") {
+                    TextField("名稱（選填）", text: $draft.label)
+                    Toggle("啟用鬧鐘", isOn: $draft.isEnabled)
                 }
+                Section("排程預覽") {
+                    if draft.isEnabled, let next = nextDate {
+                        LabeledContent("下次響鈴", value: next.formatted(date: .abbreviated, time: .shortened))
+                    } else {
+                        Text(draft.isEnabled ? "請選擇有效的未來時間" : "儲存後不會響鈴").foregroundStyle(.secondary)
+                    }
+                    Label(model.isNative ? "由 iOS AlarmKit 管理" : "通知後備，不保證靜音響鈴", systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) } }
             }
             .navigationTitle(isNew ? "新增鬧鐘" : "編輯鬧鐘")
             .navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(saving)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("儲存") { save() }
+                    if saving { ProgressView() }
+                    else { Button("儲存") { save() }.bold().disabled(!valid || model.isBusy) }
                 }
             }
         }
     }
-
-    private func binding(for weekday: Weekday) -> Binding<Bool> {
-        Binding(
-            get: { draft.weekdays.contains(weekday) },
-            set: { isOn in
-                if isOn {
-                    draft.weekdays.insert(weekday)
-                } else {
-                    draft.weekdays.remove(weekday)
-                }
-            }
-        )
+    private var prepared: AlarmSpec {
+        var alarm = draft
+        let parts = Calendar.current.dateComponents([.hour,.minute], from: time)
+        alarm.hour = parts.hour ?? 0
+        alarm.minute = parts.minute ?? 0
+        alarm.oneTimeDate = recurrence == .once ? Calendar.current.dateInterval(of: .minute, for: time)?.start : nil
+        switch recurrence {
+        case .once, .daily: alarm.weekdays = []
+        case .weekdays: alarm.weekdays = Self.workdays
+        case .weekend: alarm.weekdays = Self.weekends
+        case .custom: alarm.weekdays = selected
+        }
+        return alarm
     }
-
+    private var nextDate: Date? { NextFireCalculator.nextFire(for: prepared, after: Date(), calendar: .current) }
+    private var valid: Bool { (recurrence != .custom || !selected.isEmpty) && (!draft.isEnabled || nextDate != nil) }
     private func save() {
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
-        draft.hour = parts.hour ?? draft.hour
-        draft.minute = parts.minute ?? draft.minute
-        let toSave = draft
+        let value = prepared
+        saving = true
+        error = nil
         Task {
-            await model.save(toSave)
-            dismiss()
+            if await model.save(value) { dismiss() }
+            else { error = model.message ?? "儲存失敗，請再試一次。" }
+            saving = false
         }
     }
 }

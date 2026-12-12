@@ -6,10 +6,17 @@ public enum Provenance: String, Codable, Sendable {
     case mock
 }
 
-public enum AlarmEngineError: Error, Equatable, Sendable {
+public enum AlarmEngineError: LocalizedError, Equatable, Sendable {
     case permissionDenied
     case scheduleFailed(String)
     case unknownSystemID(String)
+    public var errorDescription: String? {
+        switch self {
+        case .permissionDenied: return "鬧鐘或通知權限未開啟。請檢查系統設定。"
+        case .scheduleFailed(let detail): return detail
+        case .unknownSystemID: return "系統鬧鐘識別碼無效。"
+        }
+    }
 }
 
 /// Adapter over the platform alarm facility (AlarmKit on iOS 26+, notifications on iOS 17–25, or a mock).

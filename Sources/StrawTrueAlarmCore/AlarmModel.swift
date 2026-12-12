@@ -19,6 +19,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var systemIDs: [String]
     /// Nil for legacy records; true only after native recurrence has been verified.
     public var nativeRecurring: Bool? = nil
+    /// Absolute fire date for a one-time alarm. Nil preserves legacy repeating behavior.
+    public var oneTimeDate: Date? = nil
 
     public init(
         id: UUID = UUID(),
@@ -27,7 +29,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         weekdays: Set<Weekday> = [],
         label: String = "",
         isEnabled: Bool = true,
-        systemIDs: [String] = []
+        systemIDs: [String] = [],
+        oneTimeDate: Date? = nil
     ) {
         self.id = id
         self.hour = hour
@@ -36,6 +39,7 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         self.label = label
         self.isEnabled = isEnabled
         self.systemIDs = systemIDs
+        self.oneTimeDate = oneTimeDate
     }
 
     public var isValidTime: Bool {

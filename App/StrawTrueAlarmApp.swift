@@ -4,24 +4,26 @@ import SwiftUI
 struct StrawTrueAlarmApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("alarmAppearance") private var appearance = "dark"
+    @State private var loaded = false
 
     var body: some Scene {
         WindowGroup {
             TabView {
-                AlarmListView()
-                    .tabItem { Label("鬧鐘", systemImage: "alarm") }
-                StatusView()
-                    .tabItem { Label("狀態", systemImage: "info.circle") }
+                AlarmListView().tabItem { Label("鬧鐘", systemImage: "alarm.fill") }
+                StatusView().tabItem { Label("設定", systemImage: "gearshape") }
             }
+            .tint(AlarmTheme.accent)
+            .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
             .environmentObject(model)
             .task {
+                guard !loaded else { return }
                 model.load()
+                loaded = true
                 await model.reconcile()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    Task { await model.reconcile() }
-                }
+                if phase == .active && loaded { Task { await model.reconcile() } }
             }
         }
     }

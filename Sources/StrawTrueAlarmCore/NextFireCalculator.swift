@@ -5,6 +5,7 @@ import Foundation
 public enum NextFireCalculator {
     public static func nextFire(for alarm: AlarmSpec, after date: Date, calendar: Calendar) -> Date? {
         guard alarm.isEnabled, alarm.isValidTime else { return nil }
+        if let fixed = alarm.oneTimeDate { return fixed > date ? fixed : nil }
 
         func components(weekday: Weekday?) -> DateComponents {
             var c = DateComponents()

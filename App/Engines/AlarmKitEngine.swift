@@ -46,7 +46,7 @@ struct AlarmKitEngine: AlarmEngine {
         let time = Alarm.Schedule.Relative.Time(hour: alarm.hour, minute: alarm.minute)
         let relative = Alarm.Schedule.Relative(time: time, repeats: .weekly(days))
         let configuration = AlarmManager.AlarmConfiguration<StrawAlarmMetadata>.alarm(
-            schedule: .relative(relative),
+            schedule: alarm.oneTimeDate == nil ? .relative(relative) : .fixed(fireDate),
             attributes: attributes
         )
         _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration)

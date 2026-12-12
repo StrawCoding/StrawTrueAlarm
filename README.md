@@ -1,32 +1,17 @@
 # StrawTrueAlarm
 
-獨立原生 iOS 鬧鐘 App（Swift／SwiftUI），以 IPA 側載安裝。
+原生 SwiftUI iOS 鬧鐘，以 IPA 側載安裝。iOS 26.1+ 使用 AlarmKit，較舊版本使用本機通知後備。
 
-**目前狀態：程式碼已完成（未編譯、未測試、未在 iPhone 上驗證）。** 尚無可用版本；未測項目一律標示為 UNKNOWN 或 NOT_TESTED，不代表已可用。
+## v0.2.0
+- 深色／淺色／系統外觀；下一次已回讀鬧鐘及倒數總覽。
+- 單次指定日期、每天、平日、週末、自訂星期。
+- 快速新增、搜尋、排序、啟停、編輯、複製、確認刪除。
+- 逐筆系統回讀、手動同步、錯誤提示、設定入口。
+- 舊版資料相容；保留已存在的原生重複鬧鐘。
+- 系統回讀只證明排程存在，不代表實際響鈴已驗證。
 
-- Bundle ID：`xyz.wastebase.StrawTrueAlarm`（規劃值，尚未建立 Xcode 專案）
-- 響鈴來源：只交給系統（AlarmKit 或本機通知），App 不使用計時器或背景 JavaScript 響鈴
-- 只會修改 App 自己建立的鬧鐘，不觸碰使用者既有鬧鐘
-- 模擬（Mock）的結果會明確標示，不會當成真實排程
+## 安裝
+在 [GitHub Actions](https://github.com/StrawCoding/StrawTrueAlarm/actions) 下載成功的 build-ipa artifact，解壓 IPA 後以自己的 Apple ID 簽署安裝。維持原 Bundle ID：xyz.wastebase.StrawTrueAlarm。
 
-## 文件
-
-- [架構](docs/ARCHITECTURE.md)
-- [里程碑與 Gate](docs/MILESTONES.md)
-- [安裝（側載 IPA）](docs/INSTALL.md)
-
-## 開發
-
-```sh
-brew install xcodegen && xcodegen generate   # 產生 StrawTrueAlarm.xcodeproj（macOS）
-scripts/secret-scan.sh                       # 工作目錄與完整 git 歷史的敏感資訊掃描
-scripts/tests/secret-scan-selftest.sh
-```
-
-CI（`.github/workflows/build-ipa.yml`）會在 macOS 上產生未簽署的 IPA 並上傳為 artifact。
-
-本專案與既有 StrawAlarm（PWA＋捷徑）無程式碼關係。
-
-## 授權
-
-MIT，見 [LICENSE](LICENSE)。
+## 驗證
+CI 執行 swift test 並編譯 ARM64 unsigned IPA。真機、LiveContainer、過期簽名、重新開機、鎖屏／專注模式及響鈴測試須分別驗證。保留 iOS 原生時鐘作關鍵鬧鐘備援。
