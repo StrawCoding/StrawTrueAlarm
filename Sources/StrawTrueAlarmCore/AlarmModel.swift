@@ -5,6 +5,12 @@ public enum Weekday: Int, Codable, CaseIterable, Sendable {
     case sunday = 1, monday, tuesday, wednesday, thursday, friday, saturday
 }
 
+/// Built-in tones use bundled, original PCM audio. Nil in legacy data means system default.
+public enum AlarmTone: String, Codable, CaseIterable, Sendable {
+    case system, sunrise, digital, bell, pulse
+    public var filename: String? { self == .system ? nil : "sta-\(rawValue).wav" }
+}
+
 /// An alarm owned by StrawTrueAlarm. The app's own store is the ownership proof:
 /// only `systemIDs` recorded here may be cancelled or changed.
 public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
@@ -21,6 +27,9 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var nativeRecurring: Bool? = nil
     /// Absolute fire date for a one-time alarm. Nil preserves legacy repeating behavior.
     public var oneTimeDate: Date? = nil
+    public var tone: AlarmTone? = nil
+    public var group: String? = nil
+    public var selectedTone: AlarmTone { tone ?? .system }
 
     public init(
         id: UUID = UUID(),
@@ -30,7 +39,9 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         label: String = "",
         isEnabled: Bool = true,
         systemIDs: [String] = [],
-        oneTimeDate: Date? = nil
+        oneTimeDate: Date? = nil,
+        tone: AlarmTone? = nil,
+        group: String? = nil
     ) {
         self.id = id
         self.hour = hour
@@ -40,6 +51,8 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
         self.isEnabled = isEnabled
         self.systemIDs = systemIDs
         self.oneTimeDate = oneTimeDate
+        self.tone = tone
+        self.group = group
     }
 
     public var isValidTime: Bool {

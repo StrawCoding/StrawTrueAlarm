@@ -250,4 +250,20 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertNil(decoded.oneTimeDate)
         XCTAssertNil(decoded.nativeRecurring)
     }
+
+    func testToneAndGroupRoundTrip() throws {
+        let alarm = AlarmSpec(hour: 7, minute: 0, tone: .bell, group: "上課")
+        let restored = try JSONDecoder().decode(AlarmSpec.self, from: JSONEncoder().encode(alarm))
+        XCTAssertEqual(restored.selectedTone, .bell)
+        XCTAssertEqual(restored.group, "上課")
+        XCTAssertEqual(restored.selectedTone.filename, "sta-bell.wav")
+    }
+
+    func testLegacyToneAndGroupDefaults() throws {
+        let alarm = AlarmSpec(hour: 7, minute: 0)
+        let restored = try JSONDecoder().decode(AlarmSpec.self, from: JSONEncoder().encode(alarm))
+        XCTAssertEqual(restored.selectedTone, .system)
+        XCTAssertNil(restored.group)
+        XCTAssertNil(restored.selectedTone.filename)
+    }
 }

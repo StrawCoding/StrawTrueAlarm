@@ -2,6 +2,7 @@
 import Foundation
 import SwiftUI
 import AlarmKit
+import ActivityKit
 import StrawTrueAlarmCore
 
 /// Metadata attached to each alarm. Empty: StrawTrueAlarm identifies its own alarms by UUID.
@@ -45,9 +46,17 @@ struct AlarmKitEngine: AlarmEngine {
         }
         let time = Alarm.Schedule.Relative.Time(hour: alarm.hour, minute: alarm.minute)
         let relative = Alarm.Schedule.Relative(time: time, repeats: .weekly(days))
+        let sound: AlertConfiguration.AlertSound
+        if let file = alarm.selectedTone.filename {
+            guard Bundle.main.url(forResource: file, withExtension: nil) != nil else {
+                throw AlarmEngineError.scheduleFailed("鈴聲資源遺失：\(file)")
+            }
+            sound = .named(file)
+        } else { sound = .default }
         let configuration = AlarmManager.AlarmConfiguration<StrawAlarmMetadata>.alarm(
             schedule: alarm.oneTimeDate == nil ? .relative(relative) : .fixed(fireDate),
-            attributes: attributes
+            attributes: attributes,
+            sound: sound
         )
         _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration)
         return alarm.id.uuidString

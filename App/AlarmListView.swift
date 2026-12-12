@@ -18,7 +18,7 @@ struct AlarmListView: View {
     private var visible: [AlarmSpec] {
         model.alarms.filter { alarm in
             (filter == .all || (filter == .enabled) == alarm.isEnabled)
-            && (search.isEmpty || "\(alarm.displayName) \(alarm.timeText) \(alarm.repeatText)".localizedCaseInsensitiveContains(search))
+            && (search.isEmpty || "\(alarm.displayName) \(alarm.timeText) \(alarm.repeatText) \(alarm.group ?? "") \(alarm.selectedTone.title)".localizedCaseInsensitiveContains(search))
         }.sorted { a, b in
             if sort == "enabled", a.isEnabled != b.isEnabled { return a.isEnabled }
             if a.timeText == b.timeText { return a.id.uuidString < b.id.uuidString }
@@ -153,6 +153,7 @@ struct AlarmListView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(alarm.timeText).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
                     Text(alarm.displayName + " · " + alarm.repeatText).font(.subheadline).lineLimit(2)
+                    Text([alarm.group, alarm.selectedTone.title].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 5) {
                         Image(systemName: statusIcon(alarm))
                         Text(statusText(alarm))

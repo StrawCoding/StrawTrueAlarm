@@ -62,6 +62,17 @@ struct AlarmEditView: View {
                     TextField("名稱（選填）", text: $draft.label)
                     Toggle("啟用鬧鐘", isOn: $draft.isEnabled)
                 }
+                Section("鈴聲與分類") {
+                    NavigationLink {
+                        TonePickerView(selection: Binding(get: { draft.selectedTone }, set: { draft.tone = $0 }))
+                    } label: {
+                        LabeledContent("鬧鐘鈴聲", value: draft.selectedTone.title)
+                    }
+                    Picker("群組", selection: $draft.group) {
+                        Text("未分類").tag(String?.none)
+                        ForEach(model.groups, id: \.self) { name in Text(name).tag(Optional(name)) }
+                    }
+                }
                 Section("排程預覽") {
                     if draft.isEnabled, let next = nextDate {
                         LabeledContent("下次響鈴", value: next.formatted(date: .abbreviated, time: .shortened))

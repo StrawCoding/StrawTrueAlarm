@@ -14,7 +14,7 @@ extension AlarmSpec {
     }
     var orderedDays: [Weekday] { [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] }
     func duplicate() -> AlarmSpec {
-        AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, label: label, isEnabled: isEnabled, oneTimeDate: oneTimeDate)
+        AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, label: label, isEnabled: isEnabled, oneTimeDate: oneTimeDate, tone: tone, group: group)
     }
 }
 extension Weekday {
@@ -24,4 +24,25 @@ enum AlarmTheme {
     static let accent = Color(red: 1, green: 0.60, blue: 0.25)
     static let panel = Color(uiColor: .secondarySystemGroupedBackground)
     static let background = Color(uiColor: .systemGroupedBackground)
+}
+
+extension AlarmTone {
+    var title: String {
+        switch self {
+        case .system: return "系統預設"
+        case .sunrise: return "晨光"
+        case .digital: return "數位鬧鐘"
+        case .bell: return "清脆鐘聲"
+        case .pulse: return "節奏脈衝"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .system: return "由 iOS 決定"
+        case .sunrise: return "柔和上行音階"
+        case .digital: return "規律雙音提示"
+        case .bell: return "明亮鐘聲"
+        case .pulse: return "快速重複音"
+        }
+    }
 }

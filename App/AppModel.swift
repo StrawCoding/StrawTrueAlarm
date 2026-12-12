@@ -5,6 +5,8 @@ import StrawTrueAlarmCore
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var alarms: [AlarmSpec] = []
+    @Published private(set) var groups: [String] = []
+    private let groupKey = "sta.alarm.groups.v1"
     @Published private(set) var verified: [UUID: Bool] = [:]
     @Published private(set) var isBusy = false
     @Published private(set) var lastSync: Date?
@@ -39,7 +41,10 @@ final class AppModel: ObservableObject {
         messageIsError = error
     }
     func load() {
-        do { alarms = try store.load() }
+        do {
+            alarms = try store.load()
+            groups = Array(Set((UserDefaults.standard.stringArray(forKey: groupKey) ?? []) + alarms.compactMap(\.group))).sorted()
+        }
         catch { report("讀取資料失敗：\(error.localizedDescription)", error: true) }
     }
 
@@ -48,6 +53,10 @@ final class AppModel: ObservableObject {
         guard !isBusy else { report("正在同步，請再試一次。", error: true); return false }
         isBusy = true
         defer { isBusy = false }
+        return await performSave(edited)
+    }
+
+    private func performSave(_ edited: AlarmSpec) async -> Bool {
         var desired = edited
         let prior = alarms.first { $0.id == edited.id }
         if let prior { desired.systemIDs = prior.systemIDs; desired.nativeRecurring = prior.nativeRecurring }
@@ -59,6 +68,7 @@ final class AppModel: ObservableObject {
             upsert(updated)
             verified[updated.id] = outcome.scheduledAfterApply
             try store.save(alarms)
+            if let group = updated.group, !groups.contains(group) { groups.append(group); persistGroups() }
             report(updated.isEnabled ? "已確認系統排程" : "已停用")
             return true
         } catch {
@@ -71,6 +81,50 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func createGroup(_ name: String) {
+        guard !isBusy else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 40, !groups.contains(where: { $0.localizedCaseInsensitiveCompare(trimmed) == .orderedSame }) else {
+            report("群組名稱不可空白、重複或超過 40 字。", error: true); return
+        }
+        groups.append(trimmed)
+        persistGroups()
+        report("已新增群組")
+    }
+    func removeGroup(_ name: String) {
+        guard !isBusy else { return }
+        let previous = alarms
+        for index in alarms.indices where alarms[index].group == name { alarms[index].group = nil }
+        do {
+            try store.save(alarms)
+            groups.removeAll { $0 == name }
+            persistGroups()
+            report("已移除群組，鬧鐘保留於未分類")
+        } catch {
+            alarms = previous
+            report("群組更新失敗：\(error.localizedDescription)", error: true)
+        }
+    }
+    func setGroup(_ group: String?, enabled: Bool) async {
+        guard !isBusy else { return }
+        let targets = alarms.filter { $0.group == group && $0.isEnabled != enabled }
+        guard !targets.isEmpty else { report("群組已符合設定"); return }
+        isBusy = true
+        defer { isBusy = false }
+        var succeeded = 0
+        var failures: [String] = []
+        for var alarm in targets {
+            alarm.isEnabled = enabled
+            if await performSave(alarm) { succeeded += 1 }
+            else { failures.append("\(alarm.timeText) \(alarm.displayName)：\(message ?? "未知錯誤")") }
+        }
+        let result = "\(group ?? "未分類")：\(enabled ? "啟用" : "停用") \(succeeded)/\(targets.count) 筆"
+        report(([result] + failures).joined(separator: "\n"), error: !failures.isEmpty)
+    }
+    private func persistGroups() {
+        groups.sort()
+        UserDefaults.standard.set(groups, forKey: groupKey)
+    }
     func delete(_ alarm: AlarmSpec) async {
         guard !isBusy, let current = alarms.first(where: { $0.id == alarm.id }) else { return }
         isBusy = true

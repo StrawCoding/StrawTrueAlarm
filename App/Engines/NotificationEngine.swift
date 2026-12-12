@@ -16,6 +16,13 @@ struct NotificationEngine: AlarmEngine {
     func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String {
         try await ensureAuthorized()
         let label = alarm.label
+        let sound: UNNotificationSound
+        if let file = alarm.selectedTone.filename {
+            guard Bundle.main.url(forResource: file, withExtension: nil) != nil else {
+                throw AlarmEngineError.scheduleFailed("鈴聲資源遺失：\(file)")
+            }
+            sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: file))
+        } else { sound = .default }
 
         let systemID = "sta-\(alarm.id.uuidString)-\(Int(fireDate.timeIntervalSince1970))"
         var added: [String] = []
@@ -27,7 +34,7 @@ struct NotificationEngine: AlarmEngine {
                 let content = UNMutableNotificationContent()
                 content.title = label.isEmpty ? "鬧鐘" : label
                 content.body = "StrawTrueAlarm"
-                content.sound = .default
+                content.sound = sound
                 content.interruptionLevel = .timeSensitive
 
                 let parts = Calendar.current.dateComponents(
