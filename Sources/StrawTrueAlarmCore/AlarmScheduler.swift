@@ -44,6 +44,29 @@ public actor AlarmScheduler {
     /// Preserve an existing native recurring alarm, including an alarm currently ringing.
     /// Legacy fixed schedules are migrated once, after successful system read-back.
     public func reconcile(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
+        if alarm.isEnabled, alarm.oneTimeDate == nil, alarm.skipToken != nil,
+           let skipped = alarm.skippedOccurrence {
+            if now() > skipped {
+                // Restore only when no surviving alarm is actively ringing or snoozing.
+                var idle = true
+                for id in alarm.systemIDs {
+                    if try await engine.isScheduled(systemID: id),
+                       !(try await engine.canRefreshConfiguration(systemID: id)) { idle = false }
+                }
+                if idle { return try await restoreSkipped(alarm) }
+            }
+            // Before the exception passes, do not replace the temporary native schedule.
+            var present = true
+            for id in alarm.systemIDs {
+                if !(try await engine.isScheduled(systemID: id)) { present = false }
+            }
+            if !present && now() <= skipped {
+                throw AlarmEngineError.scheduleFailed("略過排程的系統備援不完整，請取消略過後重試。")
+            }
+            let exists = try await isScheduled(alarm)
+            return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
+                scheduledAfterApply: exists, provenance: engine.provenance))
+        }
         // Migrate the previous fixed bridge back to indefinite native recurrence.
         if alarm.isEnabled, alarm.oneTimeDate == nil, alarm.skippedOccurrence != nil || alarm.skipBridgeDate != nil {
             var restored = alarm
@@ -101,6 +124,101 @@ public actor AlarmScheduler {
         return try await apply(alarm)
     }
 
+    /// Install a complete temporary plan BEFORE cancelling the original alarm.
+    /// The omitted weekday is covered by four future fixed alarms. All other selected
+    /// weekdays retain indefinite native recurrence. A stop intent restores the full rule.
+    public func skipNext(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
+        guard engine.supportsNativeRecurrence, alarm.isEnabled, alarm.oneTimeDate == nil,
+              alarm.skipToken == nil, let skipped = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar),
+              skipped.timeIntervalSince(now()) > 60,
+              let weekday = Weekday(rawValue: calendar.component(.weekday, from: skipped))
+        else { throw AlarmEngineError.scheduleFailed("無法略過此鬧鐘，或距離響鈴不足一分鐘。") }
+        for id in alarm.systemIDs {
+            if try await engine.isScheduled(systemID: id),
+               !(try await engine.canRefreshConfiguration(systemID: id)) {
+                throw AlarmEngineError.scheduleFailed("鬧鐘正在響鈴或稍後提醒，請先停止當次。")
+            }
+        }
+        var updated = alarm
+        updated.skippedOccurrence = skipped
+        updated.skipToken = UUID()
+        let all = alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays
+        let remaining = all.subtracting([weekday])
+        var requests: [(AlarmSpec, Date)] = []
+        if !remaining.isEmpty {
+            var recurring = alarm.systemRequest(weekdays: remaining)
+            recurring.restoreOwnerID = alarm.id; recurring.skipToken = updated.skipToken
+            guard let date = NextFireCalculator.nextFire(for: recurring, after: now(), calendar: calendar) else {
+                throw AlarmSchedulerError.noFutureFire
+            }
+            requests.append((recurring, date))
+        }
+        var cursor = skipped
+        for _ in 0..<4 {
+            let singleDay = alarm.systemRequest(weekdays: [weekday])
+            guard let date = NextFireCalculator.nextFire(for: singleDay, after: cursor, calendar: calendar) else {
+                throw AlarmSchedulerError.noFutureFire
+            }
+            var fixed = alarm.systemRequest(weekdays: [weekday], fixed: date)
+            fixed.restoreOwnerID = alarm.id; fixed.skipToken = updated.skipToken
+            requests.append((fixed, date))
+            cursor = date
+        }
+        updated.skipCoverageUntil = cursor
+        updated.skipBridgeDate = NextFireCalculator.nextFire(for: updated, after: now(), calendar: calendar)
+        updated.systemIDs = try await replaceStaged(oldIDs: alarm.systemIDs, requests: requests)
+        updated.nativeRecurring = false
+        updated.registeredSnooze = alarm.allowsSnooze
+        return (updated, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
+            scheduledAfterApply: true, provenance: engine.provenance))
+    }
+
+    /// Called from an alarm stop intent or foreground reconciliation. The new native
+    /// schedule is read back before temporary backups are removed.
+    public func restoreSkipped(_ alarm: AlarmSpec, cancelException: Bool = false) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
+        guard alarm.isEnabled, alarm.oneTimeDate == nil, alarm.skipToken != nil,
+              let skipped = alarm.skippedOccurrence, cancelException || now() > skipped
+        else { throw AlarmEngineError.scheduleFailed("略過尚未結束。") }
+        var updated = alarm
+        updated.skipToken = nil; updated.skippedOccurrence = nil
+        updated.skipBridgeDate = nil; updated.skipCoverageUntil = nil
+        let request = updated.systemRequest(weekdays: updated.weekdays)
+        guard let date = NextFireCalculator.nextFire(for: request, after: now(), calendar: calendar) else {
+            throw AlarmSchedulerError.noFutureFire
+        }
+        updated.systemIDs = try await replaceStaged(oldIDs: alarm.systemIDs, requests: [(request, date)])
+        updated.nativeRecurring = true
+        updated.registeredSnooze = alarm.allowsSnooze
+        return (updated, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
+            scheduledAfterApply: true, provenance: engine.provenance))
+    }
+
+    private func replaceStaged(oldIDs: [String], requests: [(AlarmSpec, Date)]) async throws -> [String] {
+        var staged: [String] = []
+        do {
+            for (request, date) in requests {
+                let id = try await engine.schedule(alarm: request, fireDate: date)
+                staged.append(id)
+                guard try await engine.isScheduled(systemID: id) else {
+                    throw AlarmEngineError.scheduleFailed("無法確認新系統排程。")
+                }
+            }
+            for id in oldIDs {
+                guard try await engine.isScheduled(systemID: id) else { continue }
+                do { try await engine.cancel(systemID: id) }
+                catch { if try await engine.isScheduled(systemID: id) { throw error } }
+                if try await engine.isScheduled(systemID: id) {
+                    throw AlarmSchedulerError.cancellationNotConfirmed(id)
+                }
+            }
+            return staged
+        } catch {
+            // Preserve the original plan on staging failure; remove any new partial plan.
+            for id in staged { try? await engine.cancel(systemID: id) }
+            throw error
+        }
+    }
+
     /// Preserve recurring schedules without cancelling them. Only stop an active alert.
     public func keepRecurrence(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
         guard alarm.isEnabled, alarm.oneTimeDate == nil, engine.supportsNativeRecurrence else {
@@ -155,6 +273,9 @@ public actor AlarmScheduler {
         updated.registeredSnooze = nil
         updated.skipBridgeDate = nil
         updated.skippedOccurrence = nil
+        updated.skipToken = nil
+        updated.skipCoverageUntil = nil
+        updated.restoreOwnerID = nil
 
         // 2. Schedule only when enabled.
         if alarm.isEnabled {

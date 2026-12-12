@@ -35,6 +35,19 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var skippedOccurrence: Date? = nil
     /// Fixed system bridge, retained until ordinary recurrence can safely resume.
     public var skipBridgeDate: Date? = nil
+    /// Token identifies the current exception; stale stop intents cannot restore a newer exception.
+    public var skipToken: UUID? = nil
+    /// Date of the last pre-registered backup for the omitted weekday.
+    public var skipCoverageUntil: Date? = nil
+    /// Only set on temporary engine requests, not on ordinary logical alarms.
+    public var restoreOwnerID: UUID? = nil
+
+    public func systemRequest(id: UUID = UUID(), weekdays: Set<Weekday>, fixed: Date? = nil) -> AlarmSpec {
+        AlarmSpec(id: id, hour: hour, minute: minute, weekdays: weekdays, label: label,
+                  oneTimeDate: fixed, tone: tone, group: group, volumePercent: volumePercent,
+                  importedSoundID: importedSoundID, importedSoundName: importedSoundName,
+                  snoozeEnabled: snoozeEnabled)
+    }
     /// Absolute fire date for a one-time alarm. Nil preserves legacy repeating behavior.
     public var oneTimeDate: Date? = nil
     public var tone: AlarmTone? = nil

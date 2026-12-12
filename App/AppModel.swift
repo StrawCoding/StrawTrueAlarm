@@ -4,6 +4,8 @@ import StrawTrueAlarmCore
 
 @MainActor
 final class AppModel: ObservableObject {
+    static let shared = AppModel()
+    private var hasLoaded = false
     @Published private(set) var alarms: [AlarmSpec] = []
     @Published private(set) var groups: [String] = []
     private let groupKey = "sta.alarm.groups.v1"
@@ -41,8 +43,10 @@ final class AppModel: ObservableObject {
         messageIsError = error
     }
     func load() {
+        guard !hasLoaded else { return }
         do {
             alarms = try store.load()
+            hasLoaded = true
             groups = Array(Set((UserDefaults.standard.stringArray(forKey: groupKey) ?? []) + alarms.compactMap(\.group))).sorted()
         }
         catch { report("讀取資料失敗：\(error.localizedDescription)", error: true) }
@@ -60,6 +64,10 @@ final class AppModel: ObservableObject {
         var desired = edited
         let prior = alarms.first { $0.id == edited.id }
         if let prior {
+            if prior.skipToken != nil && edited.isEnabled {
+                report("此鬧鐘正在略過，請先取消略過再編輯。", error: true)
+                return false
+            }
             desired.systemIDs = prior.systemIDs; desired.nativeRecurring = prior.nativeRecurring
             // Changes to the actual recurrence invalidate any previous skip exception.
             if desired.hour != prior.hour || desired.minute != prior.minute || desired.weekdays != prior.weekdays || desired.oneTimeDate != prior.oneTimeDate {
@@ -164,6 +172,48 @@ final class AppModel: ObservableObject {
             report("群組更新失敗：\(error.localizedDescription)", error: true)
         }
     }
+    @discardableResult
+    func skipNextAlarms(_ ids: Set<UUID>) async -> Bool {
+        guard !isBusy, isNative else { return false }
+        isBusy = true
+        defer { isBusy = false }
+        let targets = alarms.filter { ids.contains($0.id) && $0.isEnabled && $0.oneTimeDate == nil && $0.skipToken == nil }
+        var failures: [String] = []
+        for alarm in targets {
+            do {
+                let (updated, outcome) = try await scheduler.skipNext(alarm)
+                guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed("略過驗證失敗。") }
+                upsert(updated); verified[updated.id] = true
+                try store.save(alarms)
+            } catch { failures.append("\(alarm.displayName)：\(error.localizedDescription)") }
+        }
+        report(failures.isEmpty ? "已略過下一次" : failures.joined(separator: "\n"), error: !failures.isEmpty)
+        return !targets.isEmpty && failures.isEmpty
+    }
+
+    /// LiveActivityIntent runs in the app process, even when invoked from the lock screen.
+    /// Token validation prevents an old callback from changing a newer alarm.
+    func restoreSkippedAlarm(_ id: UUID, token: UUID?, cancelException: Bool = false) async {
+        load()
+        guard hasLoaded else { return }
+        // A simultaneous foreground operation can briefly own the scheduler.
+        for _ in 0..<30 {
+            if !isBusy { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        guard !isBusy, let alarm = alarms.first(where: { $0.id == id }),
+              alarm.isEnabled, alarm.skipToken != nil, token == alarm.skipToken else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let (updated, outcome) = try await scheduler.restoreSkipped(alarm, cancelException: cancelException)
+            guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed("恢復週期驗證失敗。") }
+            upsert(updated); verified[id] = true
+            try store.save(alarms)
+            report("已恢復完整週期")
+        } catch { report("恢復週期失敗：\(error.localizedDescription)", error: true) }
+    }
+
     /// Do not replace a healthy repeating schedule with a finite bridge.
     @discardableResult
     func keepRecurringAlarms(_ ids: Set<UUID>) async -> Bool {

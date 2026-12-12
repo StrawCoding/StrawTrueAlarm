@@ -102,11 +102,11 @@ struct AlarmEditView: View {
             .navigationTitle(isNew ? "新增鬧鐘" : "編輯鬧鐘")
             .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("關閉鬧鐘", isPresented: $confirmDisable, titleVisibility: .visible) {
-                if model.isNative {
-                    Button("停止當次響鈴，保留後續排程") {
+                if model.isNative && draft.skipToken == nil {
+                    Button("略過下一次，之後自動恢復") {
                         saving = true
                         Task {
-                            if await model.keepRecurringAlarms([draft.id]) { draft.isEnabled = true; dismiss() }
+                            if await model.skipNextAlarms([draft.id]) { draft.isEnabled = true; dismiss() }
                             else { error = model.message ?? "無法確認後續排程。" }
                             saving = false
                         }
@@ -114,7 +114,7 @@ struct AlarmEditView: View {
                 }
                 Button("永久關閉", role: .destructive) { save(prepared) }
                 Button("取消", role: .cancel) {}
-            } message: { Text("保留後續會維持原有設定；若目前正在響鈴則停止當次。未響鈴時不會事先略過。") }
+            } message: { Text("下一次不響，之後恢復原排程。系統會預先註冊備援鬧鐘。") }
             .interactiveDismissDisabled(saving)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }

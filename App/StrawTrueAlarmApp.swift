@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct StrawTrueAlarmApp: App {
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("alarmAppearance") private var appearance = "dark"
     @State private var loaded = false

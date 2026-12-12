@@ -377,4 +377,42 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(updated.registeredSnooze, false)
         XCTAssertEqual(updated.nativeRecurring, true)
     }
+
+    func testDailySkipPreRegistersFourBackupsAndNativeOtherDays() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        let (original, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        let next = try XCTUnwrap(NextFireCalculator.nextFire(for: original, after: referenceNow, calendar: calendar))
+        let (skipped, outcome) = try await scheduler.skipNext(original)
+        XCTAssertTrue(outcome.matchesDesired)
+        XCTAssertEqual(skipped.systemIDs.count, 5)
+        XCTAssertEqual(skipped.skippedOccurrence, next)
+        XCTAssertEqual(skipped.skipCoverageUntil, calendar.date(byAdding: .day, value: 28, to: next))
+        XCTAssertEqual(NextFireCalculator.nextFire(for: skipped, after: referenceNow, calendar: calendar), calendar.date(byAdding: .day, value: 1, to: next))
+        let (preserved, _) = try await scheduler.reconcile(skipped)
+        XCTAssertEqual(preserved, skipped)
+        let later = next.addingTimeInterval(120)
+        let restoreScheduler = AlarmScheduler(engine: engine, calendar: calendar, now: { later })
+        let (restored, _) = try await restoreScheduler.restoreSkipped(skipped)
+        XCTAssertNil(restored.skipToken)
+        XCTAssertEqual(restored.nativeRecurring, true)
+        XCTAssertEqual(restored.systemIDs.count, 1)
+    }
+
+    func testWeeklySkipStagingFailurePreservesOriginal() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        let (original, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30, weekdays: [.monday]))
+        await engine.injectScheduleFailure()
+        do {
+            _ = try await scheduler.skipNext(original)
+            XCTFail("Expected failure")
+        } catch {}
+        let stillExists = try await scheduler.isScheduled(original)
+        XCTAssertTrue(stillExists)
+        let (skipped, _) = try await scheduler.skipNext(original)
+        XCTAssertEqual(skipped.systemIDs.count, 4)
+        let next = try XCTUnwrap(skipped.skippedOccurrence)
+        XCTAssertEqual(NextFireCalculator.nextFire(for: skipped, after: referenceNow, calendar: calendar), calendar.date(byAdding: .day, value: 7, to: next))
+    }
 }

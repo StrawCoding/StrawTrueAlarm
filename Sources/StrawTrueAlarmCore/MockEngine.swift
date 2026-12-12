@@ -48,6 +48,9 @@ public actor MockEngine: AlarmEngine {
         scheduled.removeValue(forKey: systemID)
     }
 
+    public func canRefreshConfiguration(systemID: String) async throws -> Bool {
+        scheduled[systemID] != nil && !alerting.contains(systemID)
+    }
     public func markAlerting(_ id: String) { alerting.insert(id) }
     public func stopCurrentOccurrence(systemID: String) async throws {
         guard scheduled[systemID] != nil else { throw AlarmEngineError.unknownSystemID(systemID) }

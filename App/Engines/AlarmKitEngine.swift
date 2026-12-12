@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 import AlarmKit
 import ActivityKit
+import AppIntents
 import StrawTrueAlarmCore
 
 /// iOS 26+ engine backed by the system AlarmKit. Each alarm uses the app's own UUID as its system ID.
@@ -59,15 +60,19 @@ struct AlarmKitEngine: AlarmEngine {
         } else { sound = .default }
         let schedule: Alarm.Schedule = alarm.oneTimeDate == nil ? .relative(relative) : .fixed(fireDate)
         typealias Configuration = AlarmManager.AlarmConfiguration<StrawAlarmMetadata>
+        let stopIntent: RestoreSkippedAlarmIntent? = {
+            guard let owner = alarm.restoreOwnerID, let token = alarm.skipToken else { return nil }
+            return RestoreSkippedAlarmIntent(owner: owner, token: token)
+        }()
         let configuration: Configuration
         if let seconds = alarm.snoozeSeconds {
             configuration = Configuration(
                 countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: seconds),
                 schedule: schedule, attributes: attributes,
-                stopIntent: nil, secondaryIntent: nil, sound: sound
+                stopIntent: stopIntent, secondaryIntent: nil, sound: sound
             )
         } else {
-            configuration = Configuration.alarm(schedule: schedule, attributes: attributes, sound: sound)
+            configuration = Configuration.alarm(schedule: schedule, attributes: attributes, stopIntent: stopIntent, sound: sound)
         }
         _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration)
         return alarm.id.uuidString
