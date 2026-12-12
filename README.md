@@ -2,6 +2,20 @@
 
 原生 SwiftUI iOS 鬧鐘，以 IPA 側載安裝。iOS 26.1+ 使用 AlarmKit，較舊版本使用本機通知後備。
 
+## SideStore 安裝與更新
+
+[**SideStore Source JSON**](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.json)
+
+複製以下固定來源網址，在 SideStore 的 **Sources → ＋** 新增來源：
+
+```text
+https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.json
+```
+
+新增後即可搜尋 StrawTrueAlarm 並安裝，後續正式版本發布時可直接透過 SideStore 更新，無須重新新增來源。
+
+亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
+
 ## v0.5.6
 - 真正略過下一次：將略過日的星期自原生週期暫時排除，預先註冊該星期接下來四週的固定響鈴，其他星期維持原生無限週期。
 - 略過後響鈴停止時由 AlarmKit stopIntent 恢復完整週期，App 前景同步亦可恢復。新排程先建立並回讀，再取消舊排程；容量不足時拒絕略過。
@@ -64,7 +78,7 @@
 - 系統回讀只證明排程存在，不代表實際響鈴已驗證。
 
 ## 安裝
-在 [GitHub Actions](https://github.com/StrawCoding/StrawTrueAlarm/actions) 下載成功的 build-ipa artifact，解壓 IPA 後以自己的 Apple ID 簽署安裝。維持原 Bundle ID：xyz.wastebase.StrawTrueAlarm。
+建議使用上方 [SideStore 更新來源](#sidestore-安裝與更新)，或在 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 下載最新正式 IPA，以自己的 Apple ID 簽署安裝。開發測試版可從 [GitHub Actions](https://github.com/StrawCoding/StrawTrueAlarm/actions) 下載成功的 build-ipa artifact。維持原 Bundle ID：xyz.wastebase.StrawTrueAlarm。
 
 ## 驗證
 CI 執行 swift test 並編譯 ARM64 unsigned IPA。真機、LiveContainer、過期簽名、重新開機、鎖屏／專注模式及響鈴測試須分別驗證。保留 iOS 原生時鐘作關鍵鬧鐘備援。
