@@ -61,6 +61,10 @@ final class AppModel: ObservableObject {
         let prior = alarms.first { $0.id == edited.id }
         if let prior {
             desired.systemIDs = prior.systemIDs; desired.nativeRecurring = prior.nativeRecurring
+            // Changes to the actual recurrence invalidate any previous skip exception.
+            if desired.hour != prior.hour || desired.minute != prior.minute || desired.weekdays != prior.weekdays || desired.oneTimeDate != prior.oneTimeDate {
+                desired.skippedOccurrence = nil; desired.skipBridgeDate = nil
+            }
             if !prior.isEnabled && desired.isEnabled && desired.oneTimeDate == prior.oneTimeDate {
                 desired.rearmExpiredOneTime(after: Date(), calendar: .current)
             }
@@ -160,6 +164,27 @@ final class AppModel: ObservableObject {
             report("群組更新失敗：\(error.localizedDescription)", error: true)
         }
     }
+    /// Skip exactly one future occurrence for recurring alarms; one-time alarms
+    /// are unaffected by the skip option in mixed selections.
+    func skipNext(_ ids: Set<UUID>) async {
+        guard !isBusy else { return }
+        let targets = alarms.filter { ids.contains($0.id) && $0.isEnabled && $0.oneTimeDate == nil && $0.skippedOccurrence == nil }
+        guard !targets.isEmpty else { return }
+        isBusy = true
+        defer { isBusy = false }
+        var failures: [String] = []
+        var count = 0
+        for var alarm in targets {
+            guard let date = NextFireCalculator.nextFire(for: alarm, after: Date(), calendar: .current) else {
+                failures.append("\(alarm.displayName)：找不到下一次排程"); continue
+            }
+            alarm.skippedOccurrence = date
+            if await performSave(alarm) { count += 1 }
+            else { failures.append("\(alarm.displayName)：\(message ?? "未知錯誤")") }
+        }
+        report((["已略過 \(count)/\(targets.count) 筆下一次鬧鐘"] + failures).joined(separator: "\n"), error: !failures.isEmpty)
+    }
+
     func setGroup(_ group: String?, enabled: Bool) async {
         guard !isBusy else { return }
         await setAlarms(Set(alarms.filter { $0.group == group }.map(\.id)), enabled: enabled, label: group ?? "未分類")

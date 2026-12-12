@@ -307,4 +307,34 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(restored.importedSoundName, "My ringtone")
         XCTAssertEqual(restored.effectiveVolume, 40)
     }
+
+    func testSkipNextRegistersFollowingOccurrenceAsFixedAndRestores() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        var (alarm, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        let skipped = try XCTUnwrap(NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar))
+        alarm.skippedOccurrence = skipped
+        let (bridge, outcome) = try await scheduler.apply(alarm)
+        XCTAssertTrue(outcome.matchesDesired)
+        XCTAssertEqual(bridge.skipBridgeDate, calendar.date(byAdding: .day, value: 1, to: skipped))
+        XCTAssertEqual(bridge.nativeRecurring, false)
+        let requested = await engine.lastScheduledAlarm
+        XCTAssertEqual(requested?.oneTimeDate, bridge.skipBridgeDate)
+        let (preserved, _) = try await scheduler.reconcile(bridge)
+        XCTAssertEqual(preserved, bridge)
+        let later = skipped.addingTimeInterval(120)
+        let laterScheduler = AlarmScheduler(engine: engine, calendar: calendar, now: { later })
+        let (restored, _) = try await laterScheduler.reconcile(bridge)
+        XCTAssertNil(restored.skippedOccurrence)
+        XCTAssertNil(restored.skipBridgeDate)
+        XCTAssertEqual(restored.nativeRecurring, true)
+    }
+
+    func testWeeklySkipRetainsSelectedWeekdays() throws {
+        var alarm = AlarmSpec(hour: 7, minute: 30, weekdays: [.monday])
+        let skipped = try XCTUnwrap(NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar))
+        alarm.skippedOccurrence = skipped
+        XCTAssertEqual(NextFireCalculator.nextFire(for: alarm, after: referenceNow, calendar: calendar),
+                       calendar.date(byAdding: .day, value: 7, to: skipped))
+    }
 }

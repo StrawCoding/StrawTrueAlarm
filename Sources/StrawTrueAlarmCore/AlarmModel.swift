@@ -25,6 +25,10 @@ public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
     public var systemIDs: [String]
     /// Nil for legacy records; true only after native recurrence has been verified.
     public var nativeRecurring: Bool? = nil
+    /// Original occurrence to omit; nil means ordinary recurrence.
+    public var skippedOccurrence: Date? = nil
+    /// Fixed system bridge, retained until ordinary recurrence can safely resume.
+    public var skipBridgeDate: Date? = nil
     /// Absolute fire date for a one-time alarm. Nil preserves legacy repeating behavior.
     public var oneTimeDate: Date? = nil
     public var tone: AlarmTone? = nil

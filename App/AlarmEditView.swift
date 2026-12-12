@@ -11,6 +11,7 @@ struct AlarmEditView: View {
     @State private var selected: Set<Weekday>
     @State private var error: String?
     @State private var saving = false
+    @State private var confirmDisable = false
 
     enum Recurrence: String, CaseIterable { case once = "單次", daily = "每天", weekdays = "平日", weekend = "週末", custom = "自訂" }
     static let workdays: Set<Weekday> = [.monday,.tuesday,.wednesday,.thursday,.friday]
@@ -94,12 +95,24 @@ struct AlarmEditView: View {
             }
             .navigationTitle(isNew ? "新增鬧鐘" : "編輯鬧鐘")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("關閉鬧鐘", isPresented: $confirmDisable, titleVisibility: .visible) {
+                Button("僅略過下一次，之後恢復") {
+                    var value = prepared
+                    value.isEnabled = true
+                    if let date = NextFireCalculator.nextFire(for: value, after: Date(), calendar: .current) {
+                        value.skippedOccurrence = date
+                        save(value)
+                    }
+                }
+                Button("永久關閉", role: .destructive) { save(prepared) }
+                Button("取消", role: .cancel) {}
+            } message: { Text("略過後先排定之後的一次響鈴，下次開啟 App 同步時恢復完整週期。") }
             .interactiveDismissDisabled(saving)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() }
-                    else { Button("儲存") { save() }.bold().disabled(!valid || model.isBusy) }
+                    else { Button("儲存") { requestSave() }.bold().disabled(!valid || model.isBusy) }
                 }
             }
         }
@@ -121,8 +134,15 @@ struct AlarmEditView: View {
     }
     private var nextDate: Date? { NextFireCalculator.nextFire(for: prepared, after: Date(), calendar: .current) }
     private var valid: Bool { (recurrence != .custom || !selected.isEmpty) && (!draft.isEnabled || nextDate != nil) }
-    private func save() {
-        let value = prepared
+    private func requestSave() {
+        if !isNew, !draft.isEnabled, recurrence != .once,
+           let original = model.alarms.first(where: { $0.id == draft.id }),
+           original.isEnabled, original.oneTimeDate == nil, original.skippedOccurrence == nil,
+           original.hour == prepared.hour, original.minute == prepared.minute, original.weekdays == prepared.weekdays {
+            confirmDisable = true
+        } else { save(prepared) }
+    }
+    private func save(_ value: AlarmSpec) {
         saving = true
         error = nil
         Task {

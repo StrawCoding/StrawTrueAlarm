@@ -44,6 +44,26 @@ public actor AlarmScheduler {
     /// Preserve an existing native recurring alarm, including an alarm currently ringing.
     /// Legacy fixed schedules are migrated once, after successful system read-back.
     public func reconcile(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
+        if alarm.isEnabled, let skipped = alarm.skippedOccurrence, alarm.oneTimeDate == nil {
+            let current = now()
+            let present = try await isScheduled(alarm)
+            if current <= skipped {
+                if present, alarm.skipBridgeDate != nil {
+                    return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
+                        scheduledAfterApply: true, provenance: engine.provenance))
+                }
+                return try await apply(alarm)
+            }
+            // Do not replace a bridge that is about to ring or is still ringing.
+            if present, let bridge = alarm.skipBridgeDate, bridge.timeIntervalSince(current) <= 60 {
+                return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
+                    scheduledAfterApply: true, provenance: engine.provenance))
+            }
+            var restored = alarm
+            restored.skippedOccurrence = nil
+            restored.skipBridgeDate = nil
+            return try await apply(restored)
+        }
         if alarm.isEnabled, let fixed = alarm.oneTimeDate {
             if try await isScheduled(alarm) {
                 return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
@@ -101,16 +121,25 @@ public actor AlarmScheduler {
         var updated = alarm
         updated.systemIDs = []
         updated.nativeRecurring = nil
+        updated.skipBridgeDate = nil
+        if !alarm.isEnabled { updated.skippedOccurrence = nil }
 
         // 2. Schedule only when enabled.
         if alarm.isEnabled {
             guard let fireDate else {
                 throw AlarmSchedulerError.noFutureFire
             }
-            let systemID = try await engine.schedule(alarm: alarm, fireDate: fireDate)
+            var request = alarm
+            if alarm.skippedOccurrence != nil && alarm.oneTimeDate == nil {
+                // AlarmKit has no recurrence exception API. Pre-register the following
+                // occurrence as a fixed alarm instead of relying on background execution.
+                request.oneTimeDate = fireDate
+                updated.skipBridgeDate = fireDate
+            }
+            let systemID = try await engine.schedule(alarm: request, fireDate: fireDate)
             updated.systemIDs = [systemID]
             stillScheduled = try await engine.isScheduled(systemID: systemID)
-            if stillScheduled { updated.nativeRecurring = engine.supportsNativeRecurrence && alarm.oneTimeDate == nil }
+            if stillScheduled { updated.nativeRecurring = engine.supportsNativeRecurrence && request.oneTimeDate == nil }
         }
 
         // 3. Outcome reflects the read-back, not the intended state.
