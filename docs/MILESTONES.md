@@ -1,0 +1,17 @@
+# 里程碑與 Gate
+
+每個里程碑需要獨立審計 PASS 才能解鎖依賴項。`done` 或測試綠燈本身不代表 PASS。
+
+| 里程碑 | 依賴 | Gate 證據 | 目前狀態 |
+|---|---|---|---|
+| M0 真機閘門 | — | 免費簽署安裝、AlarmKit 授權、靜音／專注響鈴、鎖屏停止／貪睡、7 天過期行為；App 內證據頁匯出 JSON | NOT_TESTED（暫不取得 iPhone，目前不進行，列為後續任務） |
+| M1 核心 | — | `swift test` 全綠（CI macOS）：時區、DST、重複規則、回讀不一致、所有權、失敗傳遞 | Linux 上 Swift 6.1.3 `swift test`：13/13 通過（僅驗證平台無關邏輯）；macOS／iOS SDK 編譯與 CI 尚未執行 |
+| M2 引擎 | M1 audit、M0 audit | AlarmKitEngine、NotificationEngine、授權與降級 UI | 未開始 |
+| M3 UI | M2 audit | 列表／編輯、能力偵測頁、VoiceOver 與 Dynamic Type | 未開始 |
+| M4 打包 | M3 audit | CI 產出未簽名 IPA、Release、安裝指南 | 未開始 |
+
+## M1 尚需完成
+
+- 在 macOS CI（Xcode、iOS 17 SDK）執行 `swift test`，保存原始輸出。
+- 獨立審計需自行重跑測試，不採信本文件的狀態。
+- Linux 測試使用 Foundation 的 Gregorian 日曆，與 Apple 平台行為可能有細微差異，M1 Gate 以 macOS 結果為準。

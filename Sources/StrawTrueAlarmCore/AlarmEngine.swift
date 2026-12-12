@@ -1,0 +1,23 @@
+import Foundation
+
+/// Where a result came from. UI must show `.mock` as simulated, never as a system change.
+public enum Provenance: String, Codable, Sendable {
+    case system
+    case mock
+}
+
+public enum AlarmEngineError: Error, Equatable, Sendable {
+    case permissionDenied
+    case scheduleFailed(String)
+    case unknownSystemID(String)
+}
+
+/// Adapter over the platform alarm facility (AlarmKit on iOS 26+, notifications on iOS 17–25, or a mock).
+/// Implementations must be explicit: `schedule` creates exactly one entry, `cancel` removes only the given ID,
+/// and `isScheduled` is the read-back used to verify every change.
+public protocol AlarmEngine: Sendable {
+    var provenance: Provenance { get }
+    func schedule(alarmID: UUID, label: String, fireDate: Date) async throws -> String
+    func cancel(systemID: String) async throws
+    func isScheduled(systemID: String) async throws -> Bool
+}

@@ -1,0 +1,158 @@
+import XCTest
+@testable import StrawTrueAlarmCore
+
+final class NextFireCalculatorTests: XCTestCase {
+    private var calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Taipei")!
+        return c
+    }()
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int) -> Date {
+        var c = DateComponents()
+        c.year = y; c.month = m; c.day = d; c.hour = h; c.minute = min
+        return calendar.date(from: c)!
+    }
+
+    func testOneShotPicksNextOccurrenceToday() {
+        let alarm = AlarmSpec(hour: 7, minute: 30)
+        // 2026-12-12 is a Saturday
+        let next = NextFireCalculator.nextFire(for: alarm, after: date(2026, 12, 12, 6, 0), calendar: calendar)
+        XCTAssertEqual(next, date(2026, 12, 12, 7, 30))
+    }
+
+    func testOneShotRollsToTomorrowWhenPassed() {
+        let alarm = AlarmSpec(hour: 7, minute: 30)
+        let next = NextFireCalculator.nextFire(for: alarm, after: date(2026, 12, 12, 8, 0), calendar: calendar)
+        XCTAssertEqual(next, date(2026, 12, 13, 7, 30))
+    }
+
+    func testWeeklyPicksEarliestSelectedWeekday() {
+        // Monday only, asked on Saturday -> Monday 2026-12-14
+        let alarm = AlarmSpec(hour: 7, minute: 30, weekdays: [.monday])
+        let next = NextFireCalculator.nextFire(for: alarm, after: date(2026, 12, 12, 10, 0), calendar: calendar)
+        XCTAssertEqual(next, date(2026, 12, 14, 7, 30))
+    }
+
+    func testWeeklyMultipleDaysPicksSoonest() {
+        let alarm = AlarmSpec(hour: 7, minute: 0, weekdays: [.monday, .sunday])
+        // Saturday -> Sunday 2026-12-13 comes before Monday
+        let next = NextFireCalculator.nextFire(for: alarm, after: date(2026, 12, 12, 10, 0), calendar: calendar)
+        XCTAssertEqual(next, date(2026, 12, 13, 7, 0))
+    }
+
+    func testResultIsStrictlyAfterReferenceDate() {
+        let alarm = AlarmSpec(hour: 7, minute: 30)
+        let exact = date(2026, 12, 12, 7, 30)
+        let next = NextFireCalculator.nextFire(for: alarm, after: exact, calendar: calendar)
+        XCTAssertEqual(next, date(2026, 12, 13, 7, 30))
+    }
+
+    func testDisabledAlarmHasNoFireDate() {
+        let alarm = AlarmSpec(hour: 7, minute: 30, isEnabled: false)
+        XCTAssertNil(NextFireCalculator.nextFire(for: alarm, after: date(2026, 12, 12, 6, 0), calendar: calendar))
+    }
+
+    func testInvalidTimeHasNoFireDate() {
+        let alarm = AlarmSpec(hour: 25, minute: 0)
+        XCTAssertNil(NextFireCalculator.nextFire(for: alarm, after: date(2026, 12, 12, 6, 0), calendar: calendar))
+    }
+}
+
+final class AlarmSchedulerTests: XCTestCase {
+    private var calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Taipei")!
+        return c
+    }()
+
+    private var referenceNow: Date {
+        var c = DateComponents()
+        c.year = 2026; c.month = 12; c.day = 12; c.hour = 6
+        return calendar.date(from: c)!
+    }
+
+    private func makeScheduler(_ engine: MockEngine) -> AlarmScheduler {
+        let now = referenceNow
+        return AlarmScheduler(engine: engine, calendar: calendar, now: { now })
+    }
+
+    func testEnableSchedulesAndReadsBack() async throws {
+        let engine = MockEngine()
+        let scheduler = makeScheduler(engine)
+        let alarm = AlarmSpec(hour: 7, minute: 30)
+
+        let (updated, outcome) = try await scheduler.apply(alarm)
+
+        XCTAssertEqual(updated.systemIDs.count, 1)
+        XCTAssertTrue(outcome.matchesDesired)
+        XCTAssertEqual(outcome.provenance, .mock)
+    }
+
+    func testDisableCancelsOwnedEntryAndReadsBackOff() async throws {
+        let engine = MockEngine()
+        let scheduler = makeScheduler(engine)
+        var alarm = AlarmSpec(hour: 7, minute: 30)
+        let (scheduled, _) = try await scheduler.apply(alarm)
+
+        alarm = scheduled
+        alarm.isEnabled = false
+        let (disabled, outcome) = try await scheduler.apply(alarm)
+
+        XCTAssertTrue(disabled.systemIDs.isEmpty)
+        XCTAssertFalse(outcome.scheduledAfterApply)
+        XCTAssertTrue(outcome.matchesDesired)
+    }
+
+    func testEnableIsIdempotentAndReplacesOwnedEntry() async throws {
+        let engine = MockEngine()
+        let scheduler = makeScheduler(engine)
+        let (first, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+        let (second, outcome) = try await scheduler.apply(first)
+
+        XCTAssertEqual(second.systemIDs.count, 1)
+        XCTAssertNotEqual(first.systemIDs, second.systemIDs)
+        XCTAssertTrue(outcome.matchesDesired)
+        let cancelled = await engine.cancelledIDs
+        XCTAssertEqual(cancelled, first.systemIDs)
+    }
+
+    func testNeverCancelsEntriesNotOwnedByAlarm() async throws {
+        let engine = MockEngine()
+        let scheduler = makeScheduler(engine)
+        var alarm = AlarmSpec(hour: 7, minute: 30, systemIDs: ["owned-1"])
+        alarm.isEnabled = false
+
+        _ = try await scheduler.apply(alarm)
+
+        let cancelled = await engine.cancelledIDs
+        XCTAssertEqual(cancelled, ["owned-1"])
+    }
+
+    func testScheduleFailurePropagatesAndDoesNotReportSuccess() async {
+        let engine = MockEngine()
+        await engine.injectScheduleFailure()
+        let scheduler = makeScheduler(engine)
+
+        do {
+            _ = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30))
+            XCTFail("expected failure")
+        } catch {
+            XCTAssertEqual(error as? AlarmEngineError, .scheduleFailed("injected"))
+        }
+    }
+
+    func testInvalidTimeIsRejectedBeforeAnyEngineCall() async throws {
+        let engine = MockEngine()
+        let scheduler = makeScheduler(engine)
+
+        do {
+            _ = try await scheduler.apply(AlarmSpec(hour: 7, minute: 60))
+            XCTFail("expected invalidTime")
+        } catch {
+            XCTAssertEqual(error as? AlarmSchedulerError, .invalidTime)
+        }
+        let cancelled = await engine.cancelledIDs
+        XCTAssertTrue(cancelled.isEmpty)
+    }
+}

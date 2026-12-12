@@ -1,0 +1,42 @@
+import Foundation
+
+/// Calendar weekday. Raw values match `Calendar` (1 = Sunday).
+public enum Weekday: Int, Codable, CaseIterable, Sendable {
+    case sunday = 1, monday, tuesday, wednesday, thursday, friday, saturday
+}
+
+/// An alarm owned by StrawTrueAlarm. The app's own store is the ownership proof:
+/// only `systemIDs` recorded here may be cancelled or changed.
+public struct AlarmSpec: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public var hour: Int
+    public var minute: Int
+    /// Empty set means a one-shot alarm.
+    public var weekdays: Set<Weekday>
+    public var label: String
+    public var isEnabled: Bool
+    /// Identifiers returned by the engine when this alarm was scheduled.
+    public var systemIDs: [String]
+
+    public init(
+        id: UUID = UUID(),
+        hour: Int,
+        minute: Int,
+        weekdays: Set<Weekday> = [],
+        label: String = "",
+        isEnabled: Bool = true,
+        systemIDs: [String] = []
+    ) {
+        self.id = id
+        self.hour = hour
+        self.minute = minute
+        self.weekdays = weekdays
+        self.label = label
+        self.isEnabled = isEnabled
+        self.systemIDs = systemIDs
+    }
+
+    public var isValidTime: Bool {
+        (0...23).contains(hour) && (0...59).contains(minute)
+    }
+}
