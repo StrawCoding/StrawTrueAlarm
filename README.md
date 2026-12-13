@@ -16,6 +16,11 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.6.1
+- 更新 YouTubeKit 至 0.4.12（2026-12-11），包含上游 JSON Unicode 擷取修正、最新本機 signature solver 相容性改善。
+- 保持 `.local` 模式，不啟用遠端解析或轉檔服務。原有本機下載、CAF 轉檔及鬧鐘排程不變。
+- 對實際回報失敗的影片仍需真機確認。
+
 ## v0.6.0
 - YouTube 音訊解析、下載、裁切與 CAF 轉換全部在 iPhone 上執行。不需要自架伺服器、API token 或遠端轉檔服務。
 - 使用 [YouTubeKit 0.4.10](https://github.com/alexeichhorn/YouTubeKit)（MIT）且明確只選 `.local`；不使用遠端 fallback。只下載支援的 AAC/M4A 音軌，不下載影片，不額外轉 MP3，直接以 AVFoundation 轉換為 AlarmKit 相容的 CAF。

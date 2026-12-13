@@ -7,7 +7,7 @@ options:
 packages:
   YouTubeKit:
     url: https://github.com/alexeichhorn/YouTubeKit.git
-    exactVersion: 0.4.10
+    exactVersion: 0.4.12
   StrawTrueAlarmCore:
     path: .
 targets:
@@ -30,8 +30,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.6.0"
-        CFBundleVersion: "17"
+        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "18"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         UILaunchScreen: {}
@@ -72,8 +72,8 @@ targets:
       path: AlarmActivity/Info.plist
       properties:
         CFBundleDisplayName: StrawAlarmActivity
-        CFBundleShortVersionString: "0.6.0"
-        CFBundleVersion: "17"
+        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "18"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         NSExtension:
