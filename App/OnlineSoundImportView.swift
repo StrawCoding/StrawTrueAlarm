@@ -68,7 +68,6 @@ struct OnlineSoundImportView: View {
                     if let failure { Text(failure).foregroundStyle(.orange).font(.footnote) }
                 }
             }
-            .disabled(false)
             .navigationTitle("youtube_import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -139,6 +138,7 @@ struct OnlineSoundImportView: View {
                 try AlarmSoundLibrary.importFile(tmp, name: name.isEmpty ? "Audio" : String(name.prefix(100)),
                                                  trimToLimit: true, startSeconds: isVideo ? 0 : capturedStart)
             }.value
+            try Task.checkCancellation()
             onImport(item)
             dismiss()
         } catch is CancellationError {

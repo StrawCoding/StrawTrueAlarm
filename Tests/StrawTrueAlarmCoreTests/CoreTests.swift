@@ -425,4 +425,15 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(SupportConfiguration.destination(for: 60, links: ["60": "https://example.com/pay60"])?.absoluteString,
                        "https://example.com/pay60")
     }
+
+    func testOnlineAudioURLAndYouTubeIDValidation() {
+        XCTAssertEqual(OnlineSoundSource.videoID("https://youtu.be/abcdefghijk?t=10"), "abcdefghijk")
+        XCTAssertEqual(OnlineSoundSource.videoID("https://www.youtube.com/watch?v=abcdefghijk"), "abcdefghijk")
+        XCTAssertEqual(OnlineSoundSource.videoID("https://www.youtube.com/shorts/abcdefghijk"), "abcdefghijk")
+        XCTAssertNil(OnlineSoundSource.videoID("https://youtube.com.example.com/watch?v=abcdefghijk"))
+        XCTAssertNil(OnlineSoundSource.videoID("https://youtube.com/watch?v=bad"))
+        XCTAssertNil(OnlineSoundSource.httpsURL("http://example.com/a.mp3"))
+        XCTAssertNil(OnlineSoundSource.httpsURL("https://user:password@example.com/a.mp3"))
+        XCTAssertNotNil(OnlineSoundSource.httpsURL("https://example.com/a.mp3"))
+    }
 }

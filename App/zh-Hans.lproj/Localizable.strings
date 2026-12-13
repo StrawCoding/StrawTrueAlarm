@@ -165,3 +165,18 @@
 "鬧鐘識別碼" = "闹钟标识符";
 "略過識別碼" = "跳过标识符";
 "StrawTrueAlarm 使用系統鬧鐘在指定時間響鈴。" = "StrawTrueAlarm 使用系统闹钟在指定时间响铃。";
+
+"youtube_import" = "YouTube／网络音频";
+"online_link" = "YouTube 或直接音频网址";
+"online_name" = "铃声名称（选填）";
+"online_start %lld" = "起始时间：%lld 秒";
+"online_clip_help" = "导入最多 28 秒的音频片段，下载后可离线使用。";
+"online_server" = "私人转码服务";
+"online_token" = "服务访问令牌";
+"online_server_help" = "YouTube 需要自行部署 HTTPS 转码服务，网址应包含 /v1/clip。令牌不会永久保存。";
+"online_authorized" = "我有下载及使用此音频的授权";
+"online_download" = "下载并加入铃声";
+"online_http_error" = "下载失败，请确认网址、服务与权限。";
+"online_not_audio" = "网址未返回可用的音频文件。";
+"online_too_large" = "音频超过 12 MiB 限制。";
+"online_invalid_start" = "起始时间超过音频长度。";

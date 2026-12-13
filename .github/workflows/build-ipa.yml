@@ -18,6 +18,9 @@ jobs:
       - name: Run core regression tests
         run: swift test
 
+      - name: Check optional converter syntax
+        run: python3 -m py_compile tools/audio-converter/server.py
+
       - name: Validate localization resources
         run: |
           set -euo pipefail

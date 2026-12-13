@@ -165,3 +165,18 @@
 "鬧鐘識別碼" = "Alarm ID";
 "略過識別碼" = "Skip ID";
 "StrawTrueAlarm 使用系統鬧鐘在指定時間響鈴。" = "StrawTrueAlarm uses system alarms to ring at your scheduled times.";
+
+"youtube_import" = "YouTube / online audio";
+"online_link" = "YouTube or direct audio URL";
+"online_name" = "Sound name (optional)";
+"online_start %lld" = "Start: %lld seconds";
+"online_clip_help" = "Import up to 28 seconds of audio for offline use.";
+"online_server" = "Private converter";
+"online_token" = "Service access token";
+"online_server_help" = "YouTube requires your own HTTPS converter endpoint ending in /v1/clip. The token is not saved permanently.";
+"online_authorized" = "I have permission to download and use this audio";
+"online_download" = "Download and add sound";
+"online_http_error" = "Download failed. Check the URL, service and permissions.";
+"online_not_audio" = "The URL did not return an audio file.";
+"online_too_large" = "Audio exceeds the 12 MiB limit.";
+"online_invalid_start" = "Start time exceeds audio duration.";
