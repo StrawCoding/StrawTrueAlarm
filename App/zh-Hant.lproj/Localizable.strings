@@ -171,12 +171,16 @@
 "online_name" = "鈴聲名稱（選填）";
 "online_start %lld" = "起始時間：%lld 秒";
 "online_clip_help" = "匯入最多 28 秒的音訊片段，下載後可離線使用。";
-"online_server" = "私人轉檔服務";
-"online_token" = "服務存取權杖";
-"online_server_help" = "YouTube 需要自行部署 HTTPS 轉檔服務，網址應包含 /v1/clip。權杖不會永久儲存。";
 "online_authorized" = "我有下載及使用此音訊的授權";
 "online_download" = "下載並加入鈴聲";
 "online_http_error" = "下載失敗，請確認網址、服務與權限。";
 "online_not_audio" = "網址未回傳可用的音訊檔案。";
 "online_too_large" = "音訊超過 12 MiB 限制。";
 "online_invalid_start" = "起始時間超過音訊長度。";
+
+"online_local_help" = "在 iPhone 本機下載、裁切及轉檔，不需要伺服器。YouTube 解析可能因平台變更而失敗。";
+"online_no_stream" = "找不到可用的本機音軌。";
+"online_local_limit" = "音訊超過下載限制（YouTube 64 MiB；其他 12 MiB）。";
+"online_resolving" = "解析音訊來源中…";
+"online_downloading" = "正在下載音訊…";
+"online_converting" = "本機裁切與轉檔中…";

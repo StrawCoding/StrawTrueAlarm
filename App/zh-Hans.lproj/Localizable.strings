@@ -171,12 +171,16 @@
 "online_name" = "铃声名称（选填）";
 "online_start %lld" = "起始时间：%lld 秒";
 "online_clip_help" = "导入最多 28 秒的音频片段，下载后可离线使用。";
-"online_server" = "私人转码服务";
-"online_token" = "服务访问令牌";
-"online_server_help" = "YouTube 需要自行部署 HTTPS 转码服务，网址应包含 /v1/clip。令牌不会永久保存。";
 "online_authorized" = "我有下载及使用此音频的授权";
 "online_download" = "下载并加入铃声";
 "online_http_error" = "下载失败，请确认网址、服务与权限。";
 "online_not_audio" = "网址未返回可用的音频文件。";
 "online_too_large" = "音频超过 12 MiB 限制。";
 "online_invalid_start" = "起始时间超过音频长度。";
+
+"online_local_help" = "在 iPhone 本机下载、裁剪及转码，不需要服务器。YouTube 解析可能因平台变更而失败。";
+"online_no_stream" = "找不到可用的本机音轨。";
+"online_local_limit" = "音频超过下载限制（YouTube 64 MiB；其他 12 MiB）。";
+"online_resolving" = "正在解析音频…";
+"online_downloading" = "正在下载音频…";
+"online_converting" = "本机裁剪与转码中…";

@@ -16,10 +16,17 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
-## v0.5.9
+## v0.6.0
+- YouTube 音訊解析、下載、裁切與 CAF 轉換全部在 iPhone 上執行。不需要自架伺服器、API token 或遠端轉檔服務。
+- 使用 [YouTubeKit 0.4.10](https://github.com/alexeichhorn/YouTubeKit)（MIT）且明確只選 `.local`；不使用遠端 fallback。只下載支援的 AAC/M4A 音軌，不下載影片，不額外轉 MP3，直接以 AVFoundation 轉換為 AlarmKit 相容的 CAF。
+- YouTube 音訊限 64 MiB、直接音訊限 12 MiB，串流寫入暫存檔，從選定秒數擷取最多 28 秒；成功匯入後刪除暫存檔。
+- 匯入需要網路，響鈴不需要網路；只使用具平台與權利人下載授權的內容。解析依賴非官方介面，部分內容或地區可能無法使用，未提供真機成功率保證。
+- 移除前版私人轉檔服務及設定欄位。
+
+## v0.5.9（舊版，已由本機方案取代）
 - 鬧鐘鈴聲新增「YouTube／網路音訊」，可輸入直接 HTTPS 音訊網址，或以自架的授權音訊轉檔服務取得 YouTube MP3 片段。
 - 支援指定起始秒數、命名、下載後裁切並轉為本機 CAF 鈴聲及音量版本；排程不依賴網路。
-- YouTube 轉檔需自行部署 [私人轉檔服務](tools/audio-converter/README.md)，設定 HTTPS API 網址及 token；未提供公共伺服器。僅可處理具有平台及權利人下載授權的內容，不使用登入憑證或繞過存取限制。
+- YouTube 轉檔需自行部署 私人轉檔服務（已移除），設定 HTTPS API 網址及 token；未提供公共伺服器。僅可處理具有平台及權利人下載授權的內容，不使用登入憑證或繞過存取限制。
 - 直接下載限制 12 MiB，片段最多 28 秒；YouTube 伺服器輸出最多 27 秒 MP3。保留原有本機音訊匯入。
 - 轉檔服務與真機響鈴尚未完成端對端驗證。
 

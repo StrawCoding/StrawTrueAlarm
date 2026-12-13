@@ -171,12 +171,16 @@
 "online_name" = "Sound name (optional)";
 "online_start %lld" = "Start: %lld seconds";
 "online_clip_help" = "Import up to 28 seconds of audio for offline use.";
-"online_server" = "Private converter";
-"online_token" = "Service access token";
-"online_server_help" = "YouTube requires your own HTTPS converter endpoint ending in /v1/clip. The token is not saved permanently.";
 "online_authorized" = "I have permission to download and use this audio";
 "online_download" = "Download and add sound";
 "online_http_error" = "Download failed. Check the URL, service and permissions.";
 "online_not_audio" = "The URL did not return an audio file.";
 "online_too_large" = "Audio exceeds the 12 MiB limit.";
 "online_invalid_start" = "Start time exceeds audio duration.";
+
+"online_local_help" = "Download, trim and convert on your iPhone. No converter server needed. YouTube extraction may fail when the platform changes.";
+"online_no_stream" = "No compatible audio stream found.";
+"online_local_limit" = "Audio exceeds the download limit (YouTube 64 MiB; others 12 MiB).";
+"online_resolving" = "Resolving audio…";
+"online_downloading" = "Downloading audio…";
+"online_converting" = "Trimming and converting locally…";

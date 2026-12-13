@@ -1,34 +1,119 @@
 import SwiftUI
 import Foundation
 import StrawTrueAlarmCore
+import YouTubeKit
 
-private final class NoDownloadRedirects: NSObject, URLSessionTaskDelegate {
+/// Only allow redirects within YouTube's HTTPS media CDN for extracted streams.
+private final class AudioDownloadRedirects: NSObject, URLSessionTaskDelegate {
+    let youtube: Bool
+    init(youtube: Bool) { self.youtube = youtube }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
+        guard youtube, let url = request.url, LocalOnlineAudio.isMediaURL(url) else {
+            completionHandler(nil); return
+        }
+        completionHandler(request)
+    }
+}
+
+private enum LocalOnlineAudio {
+    static func isMediaURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
+              url.user == nil, url.password == nil else { return false }
+        return host == "googlevideo.com" || host.hasSuffix(".googlevideo.com")
+    }
+
+    /// No remote fallback, no account cookies, no credentials or third-party conversion endpoint.
+    static func resolve(_ id: String) async throws -> URL {
+        let streams = try await YouTube(videoID: id, methods: [.local]).streams
+        try Task.checkCancellation()
+        guard let stream = streams.filterAudioOnly().filter({ $0.fileExtension == .m4a && $0.isNativelyPlayable })
+            .highestAudioBitrateStream(), isMediaURL(stream.url) else {
+            throw AlarmEngineError.scheduleFailed(String(localized: "online_no_stream"))
+        }
+        return stream.url
+    }
+
+    /// Stream to disk in chunks rather than keeping an entire song in memory.
+    /// The same explicit size limit applies even if Content-Length is absent.
+    static func download(_ url: URL, youtube: Bool) async throws -> URL {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForResource = 240
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        let session = URLSession(configuration: configuration, delegate: AudioDownloadRedirects(youtube: youtube), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(from: url)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw AlarmEngineError.scheduleFailed(String(localized: "online_http_error"))
+        }
+        let mime = (response.mimeType ?? "").lowercased()
+        let ext: String
+        if youtube && (mime == "audio/mp4" || mime == "audio/x-m4a" || mime == "application/octet-stream") { ext = "m4a" }
+        else if mime == "audio/mpeg" || mime == "audio/mp3" { ext = "mp3" }
+        else if ["audio/wav", "audio/x-wav", "audio/wave"].contains(mime) { ext = "wav" }
+        else if ["audio/mp4", "audio/x-m4a", "audio/m4a"].contains(mime) { ext = "m4a" }
+        else if mime == "audio/aac" { ext = "aac" }
+        else if mime == "audio/x-caf" { ext = "caf" }
+        else if mime == "application/octet-stream", ["mp3", "wav", "m4a", "aac", "caf"].contains(url.pathExtension.lowercased()) {
+            ext = url.pathExtension.lowercased()
+        } else {
+            throw AlarmEngineError.scheduleFailed(String(localized: "online_not_audio"))
+        }
+        let limit = (youtube ? 64 : 12) * 1024 * 1024
+        guard response.expectedContentLength <= Int64(limit) else {
+            throw AlarmEngineError.scheduleFailed(String(localized: "online_local_limit"))
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        var completed = false
+        defer { if !completed { try? FileManager.default.removeItem(at: file) } }
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        var chunk = Data()
+        chunk.reserveCapacity(65536)
+        var total = 0
+        for try await byte in bytes {
+            guard total < limit else { throw AlarmEngineError.scheduleFailed(String(localized: "online_local_limit")) }
+            chunk.append(byte)
+            total += 1
+            if chunk.count >= 65536 {
+                try Task.checkCancellation()
+                try handle.write(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+            }
+        }
+        try Task.checkCancellation()
+        guard total > 0, response.expectedContentLength < 0 || Int64(total) == response.expectedContentLength else {
+            throw AlarmEngineError.scheduleFailed(String(localized: "online_http_error"))
+        }
+        try handle.write(contentsOf: chunk)
+        try handle.synchronize()
+        completed = true
+        return file
     }
 }
 
 struct OnlineSoundImportView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("sta.audio.converter.endpoint") private var endpoint = ""
     @State private var link = ""
     @State private var title = ""
-    @State private var token = ""
     @State private var start = 0
     @State private var authorized = false
     @State private var busy = false
+    @State private var processing = false
     @State private var failure: String?
+    @State private var stage = "online_resolving"
     @State private var job: Task<Void, Never>?
     let onImport: (ImportedAlarmSound) -> Void
 
     private var source: URL? { OnlineSoundSource.httpsURL(link) }
     private var video: String? { OnlineSoundSource.videoID(link) }
-    private var needsServer: Bool { source.map(OnlineSoundSource.isYouTubeHost) ?? false }
-    private var valid: Bool {
-        guard source != nil, authorized else { return false }
-        return !needsServer || (video != nil && OnlineSoundSource.httpsURL(endpoint) != nil && !token.isEmpty)
-    }
+    private var isYouTube: Bool { source.map(OnlineSoundSource.isYouTubeHost) ?? false }
+    private var valid: Bool { source != nil && authorized && (!isYouTube || video != nil) }
 
     var body: some View {
         NavigationStack {
@@ -42,27 +127,19 @@ struct OnlineSoundImportView: View {
                         Text("online_start \(start)")
                     }
                     Text("online_clip_help").font(.footnote).foregroundStyle(.secondary)
-                }
-                if needsServer {
-                    Section("online_server") {
-                        TextField("https://example.com/v1/clip", text: $endpoint)
-                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        SecureField("online_token", text: $token)
-                            .textContentType(.password)
-                        Text("online_server_help").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
+                    Text("online_local_help").font(.footnote).foregroundStyle(.secondary)
+                }.disabled(busy)
                 Section {
-                    Toggle("online_authorized", isOn: $authorized)
+                    Toggle("online_authorized", isOn: $authorized).disabled(busy)
                     Button {
                         busy = true
                         failure = nil
                         job = Task { await fetch() }
                     } label: {
-                        if busy { ProgressView() }
+                        if busy { HStack { ProgressView(); Text(LocalizedStringKey(stage)) } }
                         else { Label("online_download", systemImage: "arrow.down.circle.fill") }
                     }.disabled(!valid || busy)
-                    if busy {
+                    if busy && !processing {
                         Button("取消", role: .cancel) { job?.cancel() }
                     }
                     if let failure { Text(failure).foregroundStyle(.orange).font(.footnote) }
@@ -72,73 +149,40 @@ struct OnlineSoundImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { job?.cancel(); dismiss() }
+                    Button("取消") { job?.cancel(); dismiss() }.disabled(processing)
                 }
             }
             .interactiveDismissDisabled(busy)
-            .onDisappear { job?.cancel() }
+            .onDisappear { if !processing { job?.cancel() } }
         }
     }
 
     @MainActor
     private func fetch() async {
-        defer { busy = false; job = nil }
+        defer { busy = false; processing = false; job = nil }
         guard let source, valid else { return }
         let capturedName = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let capturedStart = start
-        let isVideo = needsServer
-        let request: URLRequest
-        if isVideo {
-            guard let video, let url = OnlineSoundSource.httpsURL(endpoint) else { return }
-            var req = URLRequest(url: url, timeoutInterval: 180)
-            req.httpMethod = "POST"
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try? JSONSerialization.data(withJSONObject: ["video_id": video, "start": capturedStart, "authorized": true])
-            request = req
-        } else {
-            request = URLRequest(url: source, timeoutInterval: 60)
-        }
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 180
-        cfg.timeoutIntervalForResource = 210
-        let session = URLSession(configuration: cfg, delegate: NoDownloadRedirects(), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
+        let fromYouTube = isYouTube
+        let id = video
         do {
-            let (bytes, response) = try await session.bytes(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw AlarmEngineError.scheduleFailed(String(localized: "online_http_error"))
-            }
-            let mime = (response.mimeType ?? "").lowercased()
-            guard mime.hasPrefix("audio/") || mime == "application/octet-stream" else {
-                throw AlarmEngineError.scheduleFailed(String(localized: "online_not_audio"))
-            }
-            let limit = 12 * 1024 * 1024
-            guard response.expectedContentLength <= Int64(limit) else {
-                throw AlarmEngineError.scheduleFailed(String(localized: "online_too_large"))
-            }
-            var data = Data()
-            for try await byte in bytes {
-                try Task.checkCancellation()
-                guard data.count < limit else { throw AlarmEngineError.scheduleFailed(String(localized: "online_too_large")) }
-                data.append(byte)
-            }
+            stage = "online_resolving"
+            let media: URL
+            if fromYouTube, let id { media = try await LocalOnlineAudio.resolve(id) }
+            else { media = source }
             try Task.checkCancellation()
-            let ext: String
-            if isVideo || mime == "audio/mpeg" { ext = "mp3" }
-            else if ["audio/wav", "audio/x-wav"].contains(mime) { ext = "wav" }
-            else if ["audio/mp4", "audio/x-m4a"].contains(mime) { ext = "m4a" }
-            else if mime == "audio/aac" { ext = "aac" }
-            else { ext = source.pathExtension.isEmpty ? "mp3" : String(source.pathExtension.prefix(8)) }
-            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
-            defer { try? FileManager.default.removeItem(at: tmp) }
-            try data.write(to: tmp, options: .atomic)
-            let name = capturedName.isEmpty ? (isVideo ? "YouTube \(video ?? "")" : source.deletingPathExtension().lastPathComponent) : capturedName
+            stage = "online_downloading"
+            let file = try await LocalOnlineAudio.download(media, youtube: fromYouTube)
+            defer { try? FileManager.default.removeItem(at: file) }
+            try Task.checkCancellation()
+            let name = capturedName.isEmpty ? (fromYouTube ? "YouTube \(id ?? "")" : source.deletingPathExtension().lastPathComponent) : capturedName
+            // Once committing the CAF variants, avoid cancellation leaving a partially imported sound.
+            processing = true
+            stage = "online_converting"
             let item = try await Task.detached(priority: .userInitiated) {
-                try AlarmSoundLibrary.importFile(tmp, name: name.isEmpty ? "Audio" : String(name.prefix(100)),
-                                                 trimToLimit: true, startSeconds: isVideo ? 0 : capturedStart)
+                try AlarmSoundLibrary.importFile(file, name: name.isEmpty ? "Audio" : String(name.prefix(100)),
+                                                 trimToLimit: true, startSeconds: capturedStart)
             }.value
-            try Task.checkCancellation()
             onImport(item)
             dismiss()
         } catch is CancellationError {

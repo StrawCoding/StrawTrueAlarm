@@ -171,12 +171,16 @@
 "online_name" = "音源名（任意）";
 "online_start %lld" = "開始位置：%lld 秒";
 "online_clip_help" = "最大 28 秒の音源を取り込み、オフラインで使用できます。";
-"online_server" = "プライベート変換サービス";
-"online_token" = "サービスアクセストークン";
-"online_server_help" = "YouTube には /v1/clip で終わる自前の HTTPS 変換サービスが必要です。トークンは保存されません。";
 "online_authorized" = "この音源をダウンロードして使用する許可があります";
 "online_download" = "ダウンロードして追加";
 "online_http_error" = "ダウンロードできません。URL、サービス、権限を確認してください。";
 "online_not_audio" = "URL から音源ファイルを取得できません。";
 "online_too_large" = "音源が 12 MiB を超えています。";
 "online_invalid_start" = "開始位置が音源の長さを超えています。";
+
+"online_local_help" = "iPhone 上でダウンロード・切り出し・変換します。サーバーは不要です。YouTube の仕様変更により失敗する場合があります。";
+"online_no_stream" = "対応する音声ストリームが見つかりません。";
+"online_local_limit" = "ダウンロード上限を超えています（YouTube 64 MiB、その他 12 MiB）。";
+"online_resolving" = "音源を解析中…";
+"online_downloading" = "ダウンロード中…";
+"online_converting" = "端末上で切り出し・変換中…";

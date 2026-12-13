@@ -5,6 +5,9 @@ options:
   deploymentTarget:
     iOS: "17.0"
 packages:
+  YouTubeKit:
+    url: https://github.com/alexeichhorn/YouTubeKit.git
+    exactVersion: 0.4.10
   StrawTrueAlarmCore:
     path: .
 targets:
@@ -19,14 +22,16 @@ targets:
     dependencies:
       - package: StrawTrueAlarmCore
         product: StrawTrueAlarmCore
+      - package: YouTubeKit
+        product: YouTubeKit
       - target: StrawAlarmActivity
         embed: true
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.5.9"
-        CFBundleVersion: "16"
+        CFBundleShortVersionString: "0.6.0"
+        CFBundleVersion: "17"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         UILaunchScreen: {}
@@ -67,8 +72,8 @@ targets:
       path: AlarmActivity/Info.plist
       properties:
         CFBundleDisplayName: StrawAlarmActivity
-        CFBundleShortVersionString: "0.5.9"
-        CFBundleVersion: "16"
+        CFBundleShortVersionString: "0.6.0"
+        CFBundleVersion: "17"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         NSExtension:

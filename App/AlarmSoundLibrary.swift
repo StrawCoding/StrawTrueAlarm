@@ -26,7 +26,7 @@ enum AlarmSoundLibrary {
             return item
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
-    /// Public file picker import only. Create noninterleaved PCM variants under Library/Sounds.
+    /// Import a local or downloaded audio file. Create PCM variants under Library/Sounds.
     /// Keep all variants under 30 seconds for the notification fallback.
     static func importFile(_ url: URL, name: String? = nil, trimToLimit: Bool = false, startSeconds: Int = 0) throws -> ImportedAlarmSound {
         let scoped = url.startAccessingSecurityScopedResource()
