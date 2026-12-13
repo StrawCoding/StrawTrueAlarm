@@ -35,6 +35,18 @@ extension AlarmTone {
         case .digital: return String(localized: "數位鬧鐘")
         case .bell: return String(localized: "清脆鐘聲")
         case .pulse: return String(localized: "節奏脈衝")
+        case .piano: return String(localized: "tone_piano")
+        case .chime: return String(localized: "tone_chime")
+        case .marimba: return String(localized: "tone_marimba")
+        case .breeze: return String(localized: "tone_breeze")
+        case .orbit: return String(localized: "tone_orbit")
+        case .sonar: return String(localized: "tone_sonar")
+        case .arcade: return String(localized: "tone_arcade")
+        case .metro: return String(localized: "tone_metro")
+        case .retro: return String(localized: "tone_retro")
+        case .twinbell: return String(localized: "tone_twinbell")
+        case .urgent: return String(localized: "tone_urgent")
+        case .beacon: return String(localized: "tone_beacon")
         }
     }
     var detail: String {
@@ -44,6 +56,37 @@ extension AlarmTone {
         case .digital: return String(localized: "規律雙音提示")
         case .bell: return String(localized: "明亮鐘聲")
         case .pulse: return String(localized: "快速重複音")
+        case .piano: return String(localized: "tone_piano_detail")
+        case .chime: return String(localized: "tone_chime_detail")
+        case .marimba: return String(localized: "tone_marimba_detail")
+        case .breeze: return String(localized: "tone_breeze_detail")
+        case .orbit: return String(localized: "tone_orbit_detail")
+        case .sonar: return String(localized: "tone_sonar_detail")
+        case .arcade: return String(localized: "tone_arcade_detail")
+        case .metro: return String(localized: "tone_metro_detail")
+        case .retro: return String(localized: "tone_retro_detail")
+        case .twinbell: return String(localized: "tone_twinbell_detail")
+        case .urgent: return String(localized: "tone_urgent_detail")
+        case .beacon: return String(localized: "tone_beacon_detail")
+        }
+    }
+}
+
+/// Presentation-only grouping; stored tone raw values remain unchanged.
+enum AlarmToneCategory: String, CaseIterable {
+    case system, gentle, electronic, classic, alert
+
+    var title: String {
+        String(localized: LocalizedStringResource(stringLiteral: "tone_category_" + rawValue))
+    }
+
+    var tones: [AlarmTone] {
+        switch self {
+        case .system: return [.system]
+        case .gentle: return [.sunrise, .piano, .chime, .marimba, .breeze]
+        case .electronic: return [.digital, .pulse, .orbit, .sonar, .arcade]
+        case .classic: return [.bell, .retro, .twinbell, .metro]
+        case .alert: return [.urgent, .beacon]
         }
     }
 }

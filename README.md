@@ -16,6 +16,12 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.6.2
+- 新增 12 款原創合成鬧鐘音效：晨間鋼琴、水晶風鈴、木琴小徑、微風、星際軌道、聲納、像素街機、節拍器、復古電子鐘、雙鐘鬧鐘、急促警示、三階信標。
+- 共 16 款內建音效及 iOS 系統預設；依柔和喚醒、電子節奏、經典鬧鐘、高辨識度警示分類。保留原有鈴聲、自訂音量、試聽、網路及檔案匯入。
+- 內建音效為原創 4 秒單聲道 PCM WAV，10–100% 相對音量，每款 10 個資源。CI 驗證 160 個 WAV 的格式、長度、獨特性與音量比例，並檢查實際 IPA 資源。
+- 新增五語系名稱及說明。實際聽感、系統響鈴及真機音量仍需測試。
+
 ## v0.6.1
 - 更新 YouTubeKit 至 0.4.12（2026-12-11），包含上游 JSON Unicode 擷取修正、最新本機 signature solver 相容性改善。
 - 保持 `.local` 模式，不啟用遠端解析或轉檔服務。原有本機下載、CAF 轉檔及鬧鐘排程不變。

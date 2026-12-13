@@ -15,30 +15,13 @@ struct TonePickerView: View {
 
     var body: some View {
         List {
-            Section("內建鈴聲") {
-                ForEach(AlarmTone.allCases, id: \.self) { tone in
-                    HStack {
-                        Button {
-                            stop()
-                            alarm.tone = tone
-                            alarm.importedSoundID = nil; alarm.importedSoundName = nil
-                            if tone == .system { alarm.volumePercent = nil }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(tone.title).foregroundStyle(.primary)
-                                    Text(tone.detail).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if alarm.importedSoundID == nil && alarm.selectedTone == tone { Image(systemName: "checkmark").foregroundStyle(AlarmTheme.accent) }
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        if tone.filename != nil {
-                            Button {
-                                preview(AlarmSpec(hour: 0, minute: 0, tone: tone, volumePercent: alarm.volumePercent))
-                            } label: { Image(systemName: "play.circle").font(.title2) }.buttonStyle(.borderless)
-                        }
+            ForEach(AlarmToneCategory.allCases, id: \.self) { category in
+                Section {
+                    ForEach(category.tones, id: \.self) { tone in
+                        toneRow(tone)
                     }
+                } header: {
+                    Text(category.title)
                 }
             }
             Section("我的鈴聲") {
@@ -101,6 +84,37 @@ struct TonePickerView: View {
             } catch { previewError = error.localizedDescription }
         }
     }
+    private func toneRow(_ tone: AlarmTone) -> some View {
+        HStack {
+            Button {
+                stop()
+                alarm.tone = tone
+                alarm.importedSoundID = nil
+                alarm.importedSoundName = nil
+                if tone == .system { alarm.volumePercent = nil }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(tone.title).foregroundStyle(.primary)
+                        Text(tone.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if alarm.importedSoundID == nil && alarm.selectedTone == tone {
+                        Image(systemName: "checkmark").foregroundStyle(AlarmTheme.accent)
+                    }
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if tone.filename != nil {
+                Button {
+                    preview(AlarmSpec(hour: 0, minute: 0, tone: tone, volumePercent: alarm.volumePercent))
+                } label: {
+                    Image(systemName: "play.circle").font(.title2)
+                }.buttonStyle(.borderless)
+                    .accessibilityLabel(Text("試聽目前鈴聲"))
+            }
+        }
+    }
+
     private func preview(_ spec: AlarmSpec) {
         stop(); previewError = nil
         guard let name = spec.soundFilename, let url = AlarmSoundLibrary.url(for: name) else {

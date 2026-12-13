@@ -436,4 +436,24 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertNil(OnlineSoundSource.httpsURL("https://user:password@example.com/a.mp3"))
         XCTAssertNotNil(OnlineSoundSource.httpsURL("https://example.com/a.mp3"))
     }
+
+    func testExpandedBuiltInToneCatalogAndGainFilenames() throws {
+        XCTAssertEqual(AlarmTone.allCases.count, 17)
+        XCTAssertNil(AlarmTone.system.filename)
+        let bundled = AlarmTone.allCases.filter { $0 != .system }
+        XCTAssertEqual(Set(bundled.compactMap(\.filename)).count, 16)
+        for tone in bundled {
+            for gain in stride(from: 10, through: 100, by: 10) {
+                let alarm = AlarmSpec(hour: 7, minute: 0, tone: tone, volumePercent: gain)
+                let expected = "sta-\(tone.rawValue)\(gain == 100 ? "" : "-\(gain)").wav"
+                XCTAssertEqual(alarm.soundFilename, expected)
+                let decoded = try JSONDecoder().decode(AlarmSpec.self, from: JSONEncoder().encode(alarm))
+                XCTAssertEqual(decoded.tone, tone)
+            }
+        }
+        XCTAssertEqual(AlarmTone(rawValue: "sunrise"), .sunrise)
+        XCTAssertEqual(AlarmTone(rawValue: "digital"), .digital)
+        XCTAssertEqual(AlarmTone(rawValue: "bell"), .bell)
+        XCTAssertEqual(AlarmTone(rawValue: "pulse"), .pulse)
+    }
 }

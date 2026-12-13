@@ -8,6 +8,7 @@ public enum Weekday: Int, Codable, CaseIterable, Sendable {
 /// Built-in tones use bundled, original PCM audio. Nil in legacy data means system default.
 public enum AlarmTone: String, Codable, CaseIterable, Sendable {
     case system, sunrise, digital, bell, pulse
+    case piano, chime, marimba, breeze, orbit, sonar, arcade, metro, retro, twinbell, urgent, beacon
     public var filename: String? { self == .system ? nil : "sta-\(rawValue).wav" }
 }
 

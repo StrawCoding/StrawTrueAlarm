@@ -60,10 +60,7 @@ jobs:
             test -s "$APP/PlugIns/StrawAlarmActivity.appex/$lang.lproj/Localizable.strings"
           done
           /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP/Info.plist" | grep -Fx AppIcon
-          for tone in sunrise digital bell pulse; do
-            test -s "$APP/sta-$tone.wav"
-            for gain in 10 20 30 40 50 60 70 80 90; do test -s "$APP/sta-$tone-$gain.wav"; done
-          done
+          python3 scripts/generate-tones.py --verify "$APP"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
           zip -qr StrawTrueAlarm-unsigned.ipa Payload
