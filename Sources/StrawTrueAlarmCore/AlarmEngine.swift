@@ -25,6 +25,7 @@ public enum AlarmEngineError: LocalizedError, Equatable, Sendable {
 public protocol AlarmEngine: Sendable {
     var provenance: Provenance { get }
     var supportsNativeRecurrence: Bool { get }
+    func registeredSystemIDs() async throws -> Set<String>?
     func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String
     func cancel(systemID: String) async throws
     func isScheduled(systemID: String) async throws -> Bool
@@ -34,6 +35,7 @@ public protocol AlarmEngine: Sendable {
 
 public extension AlarmEngine {
     var supportsNativeRecurrence: Bool { false }
+    func registeredSystemIDs() async throws -> Set<String>? { nil }
     func canRefreshConfiguration(systemID: String) async throws -> Bool { false }
     func stopCurrentOccurrence(systemID: String) async throws {
         throw AlarmEngineError.scheduleFailed(String(localized: "不支援停止當次響鈴。", table: "Errors"))
