@@ -287,11 +287,18 @@ final class AppModel: ObservableObject {
     }
 
     func reconcile() async {
-        guard !isBusy else { return }
+        guard hasLoaded, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
         var errors: [String] = []
         let snapshot = alarms
+        // Never prune against an unreadable store or a partially saved plan.
+        do {
+            try await scheduler.removeOrphanedSchedules(keeping: snapshot)
+        } catch {
+            report(String(localized: "系統排程清理失敗：\(error.localizedDescription)", table: "Errors"), error: true)
+            return
+        }
         for alarm in snapshot {
             do {
                 if alarm.isEnabled {
