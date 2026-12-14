@@ -78,6 +78,10 @@ struct AlarmKitEngine: AlarmEngine {
         return alarm.id.uuidString
     }
 
+    func registeredSystemIDs() async throws -> Set<String>? {
+        Set(try AlarmManager.shared.alarms.map { $0.id.uuidString })
+    }
+
     func cancel(systemID: String) async throws {
         guard let id = UUID(uuidString: systemID) else {
             throw AlarmEngineError.unknownSystemID(systemID)
