@@ -237,6 +237,21 @@ public actor AlarmScheduler {
         return (updated, outcome)
     }
 
+    /// Inventory is scoped to this app by the native engine. Keep every recorded
+    /// enabled entry, including temporary skip coverage and snoozing alarms.
+    public func removeOrphanedSchedules(keeping alarms: [AlarmSpec]) async throws {
+        guard let registered = try await engine.registeredSystemIDs() else { return }
+        let owned = Set(alarms.filter(\.isEnabled).flatMap(\.systemIDs))
+        for id in registered.subtracting(owned).sorted() {
+            guard try await engine.isScheduled(systemID: id) else { continue }
+            do { try await engine.cancel(systemID: id) }
+            catch { if try await engine.isScheduled(systemID: id) { throw error } }
+            if try await engine.isScheduled(systemID: id) {
+                throw AlarmSchedulerError.cancellationNotConfirmed(id)
+            }
+        }
+    }
+
     public func isScheduled(_ alarm: AlarmSpec) async throws -> Bool {
         for id in alarm.systemIDs {
             if try await engine.isScheduled(systemID: id) { return true }
