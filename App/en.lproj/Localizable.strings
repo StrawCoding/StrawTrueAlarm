@@ -233,3 +233,17 @@
 "使用條款" = "Terms of Use";
 "會員與 iCloud 同步" = "Membership & iCloud Sync";
 "會員" = "Membership";
+"匯出鬧鐘" = "Export alarms";
+"匯入鬧鐘" = "Import alarms";
+"匯出與匯入" = "Export & Import";
+"包含鬧鐘與群組，不含匯入的鈴聲檔。" = "Includes alarms and groups, not imported sound files.";
+"這不是有效的鬧鐘備份檔。" = "This is not a valid alarm backup file.";
+"匯入鬧鐘？" = "Import alarms?";
+"匯入" = "Import";
+"匯入完成：%lld 個鬧鐘" = "Imported %lld alarms";
+"匯入失敗，請再試一次。" = "Import failed. Please try again.";
+"相同的鬧鐘會以檔案內容覆蓋，其他鬧鐘保留。" = "Matching alarms are replaced by the file; others are kept.";
+"鬧鐘權限未開啟" = "Alarm permission is off";
+"前往設定" = "Open Settings";
+"稍後" = "Later";
+"沒有權限時鬧鐘不會響。請在系統設定允許。" = "Alarms will not ring without permission. Allow it in Settings.";

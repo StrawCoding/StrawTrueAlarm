@@ -494,3 +494,33 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(CloudSync.merge(base: nil, local: snap([], ["work"]), remote: snap([], ["home"])).groups, ["home", "work"])
     }
 }
+
+final class AlarmBackupTests: XCTestCase {
+    private let a = AlarmSpec(hour: 7, minute: 0, label: "a", group: "work")
+
+    func testRoundTrip() {
+        let snapshot = SyncSnapshot(alarms: [a], groups: ["work"])
+        XCTAssertEqual(try? AlarmBackup.decode(AlarmBackup.encode(snapshot)), snapshot)
+    }
+    func testDeviceStateInFileIsDropped() {
+        var owned = a; owned.systemIDs = ["foreign"]
+        let text = String(decoding: try! AlarmBackup.encode(SyncSnapshot(alarms: [a], groups: [])), as: UTF8.self)
+        let tampered = text.replacingOccurrences(of: "\"systemIDs\" : [", with: "\"systemIDs\" : [\"foreign\"")
+        XCTAssertTrue(tampered != text)
+        XCTAssertEqual(try? AlarmBackup.decode(Data(tampered.utf8)).alarms.first?.systemIDs, [])
+    }
+    func testRejectsBadInput() {
+        var bad = a; bad.hour = 99
+        XCTAssertTrue((try? AlarmBackup.decode(Data("{}".utf8))) == nil)
+        XCTAssertTrue((try? AlarmBackup.decode(AlarmBackup.encode(SyncSnapshot(alarms: [bad], groups: [])))) == nil)
+        XCTAssertTrue((try? AlarmBackup.decode(AlarmBackup.encode(SyncSnapshot(alarms: [a, a], groups: [])))) == nil)
+    }
+    func testImportKeepsOtherAlarmsAndFileWins() {
+        var newer = a; newer.hour = 9
+        let other = AlarmSpec(hour: 8, minute: 0)
+        let result = AlarmBackup.restoring(SyncSnapshot(alarms: [newer], groups: []),
+                                           onto: SyncSnapshot(alarms: [a, other], groups: ["home"]))
+        XCTAssertEqual(result.alarms.map(\.hour), [9, 8])
+        XCTAssertEqual(result.groups, ["home", "work"])
+    }
+}

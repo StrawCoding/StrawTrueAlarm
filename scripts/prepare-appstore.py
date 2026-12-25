@@ -26,6 +26,9 @@ Path("App/AppStore.entitlements").write_text('''<?xml version="1.0" encoding="UT
 </dict></plist>
 ''', encoding="utf-8")
 
+# Keep the released icon: rendering design/AppIcon.svg differs between ImageMagick builds
+shutil.copy("design/AppIcon-1024.png", "App/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+
 # Dependency and its licence notice
 sub("project.yml", "  YouTubeKit:\n    url: https://github.com/alexeichhorn/YouTubeKit.git\n    exactVersion: 0.4.12\n", "")
 sub("project.yml", "      - package: YouTubeKit\n        product: YouTubeKit\n", "")

@@ -6,6 +6,8 @@ struct StrawTrueAlarmApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("alarmAppearance") private var appearance = "dark"
     @State private var loaded = false
+    @State private var permissionDenied = false
+    @Environment(\.openURL) private var openURL
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +21,7 @@ struct StrawTrueAlarmApp: App {
             .task {
                 guard !loaded else { return }
                 model.load()
+                permissionDenied = !(await AlarmPermission.request())
                 loaded = true
                 await model.reconcile()
                 #if APPSTORE
@@ -26,6 +29,14 @@ struct StrawTrueAlarmApp: App {
                 CloudSyncController.shared.start(model: model)
                 await CloudSyncController.shared.sync(model: model)
                 #endif
+            }
+            .alert("鬧鐘權限未開啟", isPresented: $permissionDenied) {
+                Button("前往設定") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button("稍後", role: .cancel) {}
+            } message: {
+                Text("沒有權限時鬧鐘不會響。請在系統設定允許。")
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active && loaded {

@@ -1,1 +1,3 @@
 "NSAlarmKitUsageDescription" = "StrawTrueAlarm 使用系統鬧鐘在指定時間響鈴。";
+"CFBundleDisplayName" = "鬧鐘";
+"CFBundleName" = "鬧鐘";

@@ -42,6 +42,7 @@ struct StatusView: View {
                     }
                 }
                 #endif
+                BackupSection()
                 Section("關於") {
                     LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? String(localized: "未知"))
                     Link("GitHub 原始碼", destination: URL(string: "https://github.com/StrawCoding/StrawTrueAlarm")!)

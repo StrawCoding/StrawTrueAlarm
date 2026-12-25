@@ -1,1 +1,3 @@
 "NSAlarmKitUsageDescription" = "StrawTrueAlarm はシステムアラームを使用して指定時刻に鳴ります。";
+"CFBundleDisplayName" = "アラーム";
+"CFBundleName" = "アラーム";

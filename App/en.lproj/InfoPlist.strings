@@ -1,1 +1,3 @@
 "NSAlarmKitUsageDescription" = "StrawTrueAlarm uses system alarms to ring at your scheduled times.";
+"CFBundleDisplayName" = "Alarm";
+"CFBundleName" = "Alarm";
