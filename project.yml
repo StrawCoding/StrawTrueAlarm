@@ -49,6 +49,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm
+        # Only set by release-signed.yml; empty for unsigned builds.
+        PROVISIONING_PROFILE_SPECIFIER: "$(STA_APP_PROFILE)"
         SWIFT_VERSION: "5.9"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         CODE_SIGNING_ALLOWED: NO
@@ -81,6 +83,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm.AlarmActivity
+        # Only set by release-signed.yml; empty for unsigned builds.
+        PROVISIONING_PROFILE_SPECIFIER: "$(STA_EXT_PROFILE)"
         SWIFT_VERSION: "5.9"
         CODE_SIGNING_ALLOWED: NO
         GENERATE_INFOPLIST_FILE: NO

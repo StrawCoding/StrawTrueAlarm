@@ -16,26 +16,27 @@ permissions:
 
 jobs:
   archive:
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       PROFILE_NAME: ${{ secrets.PROVISIONING_PROFILE_NAME }}
-      BUILD_NUMBER: ${{ github.run_number }}
+      EXT_PROFILE_NAME: ${{ secrets.EXT_PROVISIONING_PROFILE_NAME }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Check required secrets
         run: |
-          for v in APPLE_TEAM_ID PROFILE_NAME; do
+          for v in APPLE_TEAM_ID PROFILE_NAME EXT_PROFILE_NAME; do
             if [ -z "${!v}" ]; then echo "缺少 secret: $v"; exit 1; fi
           done
-          for s in DIST_CERT_P12_BASE64 DIST_CERT_PASSWORD PROVISIONING_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+          for s in DIST_CERT_P12_BASE64 DIST_CERT_PASSWORD PROVISIONING_PROFILE_BASE64 EXT_PROVISIONING_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
             if [ -z "$(printenv "$s" 2>/dev/null)" ]; then echo "缺少 secret: $s"; exit 1; fi
           done
         env:
           DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
           DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
           PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
+          EXT_PROVISIONING_PROFILE_BASE64: ${{ secrets.EXT_PROVISIONING_PROFILE_BASE64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -45,6 +46,7 @@ jobs:
           DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
           DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
           PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
+          EXT_PROVISIONING_PROFILE_BASE64: ${{ secrets.EXT_PROVISIONING_PROFILE_BASE64 }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
@@ -69,6 +71,9 @@ jobs:
           mkdir -p "$PROFILES_DIR"
           UUID="$(security cms -D -i "$RUNNER_TMP_DIR/profile.mobileprovision" | plutil -extract UUID raw -)"
           cp "$RUNNER_TMP_DIR/profile.mobileprovision" "$PROFILES_DIR/$UUID.mobileprovision"
+          echo "$EXT_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$RUNNER_TMP_DIR/ext.mobileprovision"
+          EXT_UUID="$(security cms -D -i "$RUNNER_TMP_DIR/ext.mobileprovision" | plutil -extract UUID raw -)"
+          cp "$RUNNER_TMP_DIR/ext.mobileprovision" "$PROFILES_DIR/$EXT_UUID.mobileprovision"
 
           # 給 upload 步驟使用的 API Key（只存在 runner 上）
           mkdir -p "$HOME/private_keys"
@@ -80,7 +85,11 @@ jobs:
 
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          brew install xcodegen imagemagick
+          python3 scripts/generate-tones.py
+          bash scripts/generate-app-icon.sh
+          # project.yml pins CFBundleVersion; App Store Connect needs a new one for every upload.
+          sed -i '' -E "s/CFBundleVersion: \"[0-9]+\"/CFBundleVersion: \"$((100 + GITHUB_RUN_NUMBER))\"/" project.yml
           xcodegen generate
 
       - name: Archive (manual signing, App Store distribution)
@@ -97,8 +106,8 @@ jobs:
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            STA_APP_PROFILE="$PROFILE_NAME" \
+            STA_EXT_PROFILE="$EXT_PROFILE_NAME" \
             archive
 
       - name: Write ExportOptions.plist
@@ -114,6 +123,7 @@ jobs:
             <key>provisioningProfiles</key>
             <dict>
               <key>xyz.wastebase.StrawTrueAlarm</key><string>$PROFILE_NAME</string>
+              <key>xyz.wastebase.StrawTrueAlarm.AlarmActivity</key><string>$EXT_PROFILE_NAME</string>
             </dict>
             <key>uploadSymbols</key><true/>
           </dict>
