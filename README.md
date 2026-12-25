@@ -16,6 +16,10 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.7.1
+
+- 修正 0.7.0 可能無法以 SideStore 安裝：內建 App 名稱改回英文，桌面名稱仍依系統語言顯示「鬧鐘」。
+
 ## v0.7.0
 
 - 匯出與匯入鬧鐘（設定頁）。

@@ -29,9 +29,11 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: 鬧鐘
-        CFBundleShortVersionString: "0.7.0"
-        CFBundleVersion: "21"
+        # ASCII only: SideStore sends this to Apple; InfoPlist.strings localises it
+        CFBundleDisplayName: StrawTrueAlarm
+        LSHasLocalizedDisplayName: true
+        CFBundleShortVersionString: "0.7.1"
+        CFBundleVersion: "22"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         UILaunchScreen: {}
@@ -74,8 +76,8 @@ targets:
       path: AlarmActivity/Info.plist
       properties:
         CFBundleDisplayName: StrawAlarmActivity
-        CFBundleShortVersionString: "0.7.0"
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: "0.7.1"
+        CFBundleVersion: "22"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         NSExtension:
