@@ -17,6 +17,10 @@ def sub(path: str, old: str, new: str) -> None:
     Path(path).write_text(text.replace(old, new), encoding="utf-8")
 
 
+# iPhone only: the UI is portrait-only and there are no iPad screenshots
+sub("project.yml", "        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm\n",
+    "        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm\n        TARGETED_DEVICE_FAMILY: \"1\"\n")
+
 # Dependency and its licence notice
 sub("project.yml", "  YouTubeKit:\n    url: https://github.com/alexeichhorn/YouTubeKit.git\n    exactVersion: 0.4.12\n", "")
 sub("project.yml", "      - package: YouTubeKit\n        product: YouTubeKit\n", "")
