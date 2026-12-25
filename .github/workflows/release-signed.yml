@@ -86,6 +86,7 @@ jobs:
       - name: Generate Xcode project
         run: |
           brew install xcodegen imagemagick
+          python3 scripts/prepare-appstore.py
           python3 scripts/generate-tones.py
           bash scripts/generate-app-icon.sh
           # project.yml pins CFBundleVersion; App Store Connect needs a new one for every upload.
