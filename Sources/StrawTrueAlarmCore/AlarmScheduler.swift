@@ -125,9 +125,10 @@ public actor AlarmScheduler {
     }
 
     /// Install a complete temporary plan BEFORE cancelling the original alarm.
-    /// The omitted weekday is covered by four future fixed alarms. All other selected
+    /// The omitted weekday is covered by up to `backups` future fixed alarms. The system caps
+    /// how many alarms an app may register, so fewer are used when it refuses. All other selected
     /// weekdays retain indefinite native recurrence. A stop intent restores the full rule.
-    public func skipNext(_ alarm: AlarmSpec) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
+    public func skipNext(_ alarm: AlarmSpec, backups: Int = 4) async throws -> (updated: AlarmSpec, outcome: ApplyOutcome) {
         guard engine.supportsNativeRecurrence, alarm.isEnabled, alarm.oneTimeDate == nil,
               alarm.skipToken == nil, let skipped = NextFireCalculator.nextFire(for: alarm, after: now(), calendar: calendar),
               skipped.timeIntervalSince(now()) > 60,
@@ -145,6 +146,7 @@ public actor AlarmScheduler {
         let all = alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays
         let remaining = all.subtracting([weekday])
         var requests: [(AlarmSpec, Date)] = []
+        var recurringCount = 0
         if !remaining.isEmpty {
             var recurring = alarm.systemRequest(weekdays: remaining)
             recurring.restoreOwnerID = alarm.id; recurring.skipToken = updated.skipToken
@@ -152,9 +154,10 @@ public actor AlarmScheduler {
                 throw AlarmSchedulerError.noFutureFire
             }
             requests.append((recurring, date))
+            recurringCount = 1
         }
         var cursor = skipped
-        for _ in 0..<4 {
+        for _ in 0..<max(1, backups) {
             let singleDay = alarm.systemRequest(weekdays: [weekday])
             guard let date = NextFireCalculator.nextFire(for: singleDay, after: cursor, calendar: calendar) else {
                 throw AlarmSchedulerError.noFutureFire
@@ -164,9 +167,20 @@ public actor AlarmScheduler {
             requests.append((fixed, date))
             cursor = date
         }
-        updated.skipCoverageUntil = cursor
         updated.skipBridgeDate = NextFireCalculator.nextFire(for: updated, after: now(), calendar: calendar)
-        updated.systemIDs = try await replaceStaged(oldIDs: alarm.systemIDs, requests: requests)
+        while true {
+            do {
+                updated.systemIDs = try await replaceStaged(oldIDs: alarm.systemIDs, requests: requests)
+                break
+            } catch let error as AlarmSchedulerError {
+                throw error
+            } catch {
+                // Staging removed its partial plan; retry with one backup fewer.
+                guard requests.count > recurringCount + 1 else { throw error }
+                requests.removeLast()
+            }
+        }
+        updated.skipCoverageUntil = requests.last?.1
         updated.nativeRecurring = false
         updated.registeredSnooze = alarm.allowsSnooze
         return (updated, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
@@ -186,7 +200,19 @@ public actor AlarmScheduler {
         guard let date = NextFireCalculator.nextFire(for: request, after: now(), calendar: calendar) else {
             throw AlarmSchedulerError.noFutureFire
         }
-        updated.systemIDs = try await replaceStaged(oldIDs: alarm.systemIDs, requests: [(request, date)])
+        var oldIDs = alarm.systemIDs
+        while true {
+            do {
+                updated.systemIDs = try await replaceStaged(oldIDs: oldIDs, requests: [(request, date)])
+                break
+            } catch let error as AlarmSchedulerError {
+                throw error
+            } catch {
+                // At the system limit there is no room to stage: release the farthest backup first.
+                guard oldIDs.count > 1, let farthest = oldIDs.popLast() else { throw error }
+                if try await engine.isScheduled(systemID: farthest) { try await engine.cancel(systemID: farthest) }
+            }
+        }
         updated.nativeRecurring = true
         updated.registeredSnooze = alarm.allowsSnooze
         return (updated, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,

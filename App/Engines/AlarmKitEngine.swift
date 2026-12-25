@@ -52,7 +52,7 @@ struct AlarmKitEngine: AlarmEngine {
         let time = Alarm.Schedule.Relative.Time(hour: alarm.hour, minute: alarm.minute)
         let relative = Alarm.Schedule.Relative(time: time, repeats: .weekly(days))
         let sound: AlertConfiguration.AlertSound
-        if let file = alarm.soundFilename {
+        if let file = alarm.soundFilename, !(alarm.importedSoundID != nil && AlarmSoundLibrary.url(for: file) == nil) {
             guard AlarmSoundLibrary.url(for: file) != nil else {
                 throw AlarmEngineError.scheduleFailed(String(localized: "鈴聲資源遺失：\(file)", table: "Errors"))
             }

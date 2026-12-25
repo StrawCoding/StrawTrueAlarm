@@ -28,12 +28,18 @@ struct StatusView: View {
                                 .foregroundStyle(AlarmTheme.accent)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("支持 StrawTrueAlarm")
+                                #if APPSTORE
+                                Text("贊助任一金額成為永久會員")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                #else
                                 Text("完全自願・所有功能免費")
                                     .font(.caption).foregroundStyle(.secondary)
+                                #endif
                             }
                         }
                     }
                 }
+                BackupSection()
                 Section("關於") {
                     LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? String(localized: "未知"))
                     Link("GitHub 原始碼", destination: URL(string: "https://github.com/StrawCoding/StrawTrueAlarm")!)

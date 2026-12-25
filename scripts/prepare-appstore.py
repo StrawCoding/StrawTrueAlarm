@@ -19,7 +19,15 @@ def sub(path: str, old: str, new: str) -> None:
 
 # iPhone only: the UI is portrait-only and there are no iPad screenshots
 sub("project.yml", "        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm\n",
-    "        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm\n        TARGETED_DEVICE_FAMILY: \"1\"\n")
+    "        PRODUCT_BUNDLE_IDENTIFIER: xyz.wastebase.StrawTrueAlarm\n        TARGETED_DEVICE_FAMILY: \"1\"\n        SWIFT_ACTIVE_COMPILATION_CONDITIONS: \"$(inherited) APPSTORE\"\n        CODE_SIGN_ENTITLEMENTS: App/AppStore.entitlements\n")
+Path("App/AppStore.entitlements").write_text('''<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>com.apple.developer.ubiquity-kvstore-identifier</key><string>$(TeamIdentifierPrefix)$(CFBundleIdentifier)</string>
+</dict></plist>
+''', encoding="utf-8")
+
+# Keep the released icon: rendering design/AppIcon.svg differs between ImageMagick builds
+shutil.copy("design/AppIcon-1024.png", "App/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
 
 # Dependency and its licence notice
 sub("project.yml", "  YouTubeKit:\n    url: https://github.com/alexeichhorn/YouTubeKit.git\n    exactVersion: 0.4.12\n", "")

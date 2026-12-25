@@ -17,7 +17,7 @@ struct NotificationEngine: AlarmEngine {
         try await ensureAuthorized()
         let label = alarm.label
         let sound: UNNotificationSound
-        if let file = alarm.soundFilename {
+        if let file = alarm.soundFilename, !(alarm.importedSoundID != nil && AlarmSoundLibrary.url(for: file) == nil) {
             guard AlarmSoundLibrary.url(for: file) != nil else {
                 throw AlarmEngineError.scheduleFailed(String(localized: "鈴聲資源遺失：\(file)", table: "Errors"))
             }

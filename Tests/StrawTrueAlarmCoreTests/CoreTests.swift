@@ -399,17 +399,38 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(restored.systemIDs.count, 1)
     }
 
+    func testSkipUsesFewerBackupsAtSystemLimitAndCanStillRestore() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        var originals: [AlarmSpec] = []
+        for minute in 0..<3 { originals.append(try await scheduler.apply(AlarmSpec(hour: 7, minute: minute)).updated) }
+        await engine.limit(to: 9)
+        var skipped: [AlarmSpec] = []
+        for alarm in originals { skipped.append(try await scheduler.skipNext(alarm, backups: 2).updated) }
+        XCTAssertEqual(skipped.map(\.systemIDs.count), [3, 3, 2])
+        await engine.limit(to: 8)
+        let later = try XCTUnwrap(skipped[0].skippedOccurrence).addingTimeInterval(600)
+        let restorer = AlarmScheduler(engine: engine, calendar: calendar, now: { later })
+        for alarm in skipped {
+            let (restored, _) = try await restorer.restoreSkipped(alarm)
+            XCTAssertEqual(restored.systemIDs.count, 1)
+            let exists = try await restorer.isScheduled(restored)
+            XCTAssertTrue(exists)
+        }
+    }
+
     func testWeeklySkipStagingFailurePreservesOriginal() async throws {
         let engine = MockEngine(nativeRecurrence: true)
         let scheduler = makeScheduler(engine)
         let (original, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30, weekdays: [.monday]))
-        await engine.injectScheduleFailure()
+        await engine.limit(to: 1)
         do {
             _ = try await scheduler.skipNext(original)
             XCTFail("Expected failure")
         } catch {}
         let stillExists = try await scheduler.isScheduled(original)
         XCTAssertTrue(stillExists)
+        await engine.limit(to: 100)
         let (skipped, _) = try await scheduler.skipNext(original)
         XCTAssertEqual(skipped.systemIDs.count, 4)
         let next = try XCTUnwrap(skipped.skippedOccurrence)
@@ -455,5 +476,72 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(AlarmTone(rawValue: "digital"), .digital)
         XCTAssertEqual(AlarmTone(rawValue: "bell"), .bell)
         XCTAssertEqual(AlarmTone(rawValue: "pulse"), .pulse)
+    }
+}
+
+final class CloudSyncTests: XCTestCase {
+    private let a = AlarmSpec(hour: 7, minute: 0, label: "a")
+    private let b = AlarmSpec(hour: 8, minute: 0, label: "b")
+    private func snap(_ alarms: [AlarmSpec], _ groups: [String] = []) -> SyncSnapshot {
+        SyncSnapshot(alarms: alarms, groups: groups)
+    }
+
+    func testMissingRemoteNeverDeletes() {
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([a]), remote: nil), snap([a]))
+    }
+    func testFirstSyncIsUnion() {
+        XCTAssertEqual(CloudSync.merge(base: nil, local: snap([a]), remote: snap([b])).alarms.map(\.id), [a.id, b.id])
+    }
+    func testDeletionPropagatesBothWays() {
+        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([a]), remote: snap([])).alarms.isEmpty)
+        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([]), remote: snap([a])).alarms.isEmpty)
+    }
+    func testEditBeatsDeletion() {
+        var edited = a; edited.hour = 9
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([]), remote: snap([edited])).alarms.first?.hour, 9)
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([edited]), remote: snap([])).alarms.first?.hour, 9)
+    }
+    func testOnlyChangedSideWins() {
+        var edited = a; edited.isEnabled = false
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([a]), remote: snap([edited])), snap([edited]))
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([edited]), remote: snap([a])), snap([edited]))
+    }
+    func testDeviceStateIsNotSynced() {
+        var scheduled = a; scheduled.systemIDs = ["x"]; scheduled.skipToken = UUID()
+        XCTAssertEqual(snap([scheduled]), snap([a]))
+    }
+    func testGroupRemoval() {
+        XCTAssertEqual(CloudSync.merge(base: snap([], ["work"]), local: snap([], ["work"]), remote: snap([])).groups, [])
+        XCTAssertEqual(CloudSync.merge(base: nil, local: snap([], ["work"]), remote: snap([], ["home"])).groups, ["home", "work"])
+    }
+}
+
+final class AlarmBackupTests: XCTestCase {
+    private let a = AlarmSpec(hour: 7, minute: 0, label: "a", group: "work")
+
+    func testRoundTrip() {
+        let snapshot = SyncSnapshot(alarms: [a], groups: ["work"])
+        XCTAssertEqual(try? AlarmBackup.decode(AlarmBackup.encode(snapshot)), snapshot)
+    }
+    func testDeviceStateInFileIsDropped() {
+        var owned = a; owned.systemIDs = ["foreign"]
+        let text = String(decoding: try! AlarmBackup.encode(SyncSnapshot(alarms: [a], groups: [])), as: UTF8.self)
+        let tampered = text.replacingOccurrences(of: "\"systemIDs\" : [", with: "\"systemIDs\" : [\"foreign\"")
+        XCTAssertTrue(tampered != text)
+        XCTAssertEqual(try? AlarmBackup.decode(Data(tampered.utf8)).alarms.first?.systemIDs, [])
+    }
+    func testRejectsBadInput() {
+        var bad = a; bad.hour = 99
+        XCTAssertTrue((try? AlarmBackup.decode(Data("{}".utf8))) == nil)
+        XCTAssertTrue((try? AlarmBackup.decode(AlarmBackup.encode(SyncSnapshot(alarms: [bad], groups: [])))) == nil)
+        XCTAssertTrue((try? AlarmBackup.decode(AlarmBackup.encode(SyncSnapshot(alarms: [a, a], groups: [])))) == nil)
+    }
+    func testImportKeepsOtherAlarmsAndFileWins() {
+        var newer = a; newer.hour = 9
+        let other = AlarmSpec(hour: 8, minute: 0)
+        let result = AlarmBackup.restoring(SyncSnapshot(alarms: [newer], groups: []),
+                                           onto: SyncSnapshot(alarms: [a, other], groups: ["home"]))
+        XCTAssertEqual(result.alarms.map(\.hour), [9, 8])
+        XCTAssertEqual(result.groups, ["home", "work"])
     }
 }

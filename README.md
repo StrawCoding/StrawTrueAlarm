@@ -16,6 +16,14 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 亦可至 [GitHub Releases](https://github.com/StrawCoding/StrawTrueAlarm/releases/latest) 手動下載最新 IPA。新版含稍後提醒所需的 Live Activity Extension，安裝時請保留該擴充元件。
 
+## v0.7.0
+
+- 匯出與匯入鬧鐘（設定頁）。
+- 開啟 App 時確認鬧鐘權限。
+- 桌面名稱改為「鬧鐘」（依系統語言）。
+- 修正批量略過：系統鬧鐘數量有上限，批量時減少備援數量，被拒絕時自動再減；未略過的鬧鐘會跳出提示。
+- App Store 版另有永久會員與 iCloud 同步；本機建置腳本見 `scripts/local/`。
+
 ## v0.6.2
 - 新增 12 款原創合成鬧鐘音效：晨間鋼琴、水晶風鈴、木琴小徑、微風、星際軌道、聲納、像素街機、節拍器、復古電子鐘、雙鐘鬧鐘、急促警示、三階信標。
 - 共 16 款內建音效及 iOS 系統預設；依柔和喚醒、電子節奏、經典鬧鐘、高辨識度警示分類。保留原有鈴聲、自訂音量、試聽、網路及檔案匯入。

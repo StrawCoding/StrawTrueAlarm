@@ -29,9 +29,9 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: StrawTrueAlarm
-        CFBundleShortVersionString: "0.6.3"
-        CFBundleVersion: "20"
+        CFBundleDisplayName: 鬧鐘
+        CFBundleShortVersionString: "0.7.0"
+        CFBundleVersion: "21"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         UILaunchScreen: {}
@@ -74,8 +74,8 @@ targets:
       path: AlarmActivity/Info.plist
       properties:
         CFBundleDisplayName: StrawAlarmActivity
-        CFBundleShortVersionString: "0.6.3"
-        CFBundleVersion: "20"
+        CFBundleShortVersionString: "0.7.0"
+        CFBundleVersion: "21"
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en, ja, ko]
         NSExtension:
