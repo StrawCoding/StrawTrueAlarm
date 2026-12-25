@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   archive:
-    runs-on: macos-latest
+    runs-on: macos-15
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       PROFILE_NAME: ${{ secrets.PROVISIONING_PROFILE_NAME }}
