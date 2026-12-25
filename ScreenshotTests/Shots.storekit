@@ -1,0 +1,75 @@
+{
+ "identifier": "5A0B1C2D",
+ "nonRenewingSubscriptions": [],
+ "products": [
+  {
+   "displayPrice": "30",
+   "familyShareable": false,
+   "internalID": "7525F4E1",
+   "localizations": [
+    {
+     "description": "永久會員",
+     "displayName": "Lifetime NT30",
+     "locale": "zh_TW"
+    }
+   ],
+   "productID": "xyz.wastebase.StrawTrueAlarm.lifetime.30",
+   "referenceName": "Lifetime NT30",
+   "type": "NonConsumable"
+  },
+  {
+   "displayPrice": "60",
+   "familyShareable": false,
+   "internalID": "625F060E",
+   "localizations": [
+    {
+     "description": "永久會員",
+     "displayName": "Lifetime NT60",
+     "locale": "zh_TW"
+    }
+   ],
+   "productID": "xyz.wastebase.StrawTrueAlarm.lifetime.60",
+   "referenceName": "Lifetime NT60",
+   "type": "NonConsumable"
+  },
+  {
+   "displayPrice": "150",
+   "familyShareable": false,
+   "internalID": "E30262AA",
+   "localizations": [
+    {
+     "description": "永久會員",
+     "displayName": "Lifetime NT150",
+     "locale": "zh_TW"
+    }
+   ],
+   "productID": "xyz.wastebase.StrawTrueAlarm.lifetime.150",
+   "referenceName": "Lifetime NT150",
+   "type": "NonConsumable"
+  },
+  {
+   "displayPrice": "300",
+   "familyShareable": false,
+   "internalID": "2FDEB3A7",
+   "localizations": [
+    {
+     "description": "永久會員",
+     "displayName": "Lifetime NT300",
+     "locale": "zh_TW"
+    }
+   ],
+   "productID": "xyz.wastebase.StrawTrueAlarm.lifetime.300",
+   "referenceName": "Lifetime NT300",
+   "type": "NonConsumable"
+  }
+ ],
+ "settings": {
+  "_locale": "zh_TW",
+  "_storefront": "TWN"
+ },
+ "subscriptionGroups": [],
+ "version": {
+  "major": 3,
+  "minor": 0
+ }
+}

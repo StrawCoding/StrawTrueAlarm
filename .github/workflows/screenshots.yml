@@ -1,0 +1,45 @@
+name: screenshots
+
+on:
+  push:
+    branches: [ci/screenshots]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate App Store project
+        run: |
+          brew install xcodegen
+          python3 scripts/prepare-appstore.py
+          python3 scripts/generate-tones.py
+          python3 ScreenshotTests/add-target.py
+          xcodegen generate
+      - name: Build for testing
+        run: |
+          UDID=$(xcrun simctl create shots "iPhone 17 Pro Max")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild build-for-testing -project StrawTrueAlarm.xcodeproj -scheme Shots \
+            -destination "id=$UDID" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS= PROVISIONING_PROFILE_SPECIFIER= -quiet
+      - name: Seed sample alarms and capture
+        run: |
+          mkdir -p /tmp/shots
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/StrawTrueAlarm.app
+          DATA=$(xcrun simctl get_app_container "$UDID" xyz.wastebase.StrawTrueAlarm data)
+          mkdir -p "$DATA/Library/Application Support"
+          cp ScreenshotTests/alarms.json "$DATA/Library/Application Support/alarms.json"
+          xcrun simctl status_bar "$UDID" override --time 09:41 --batteryState charged --batteryLevel 100
+          xcodebuild test-without-building -project StrawTrueAlarm.xcodeproj -scheme Shots \
+            -destination "id=$UDID" -derivedDataPath build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: /tmp/shots
