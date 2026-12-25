@@ -14,3 +14,8 @@ Payload/
 
 # Deterministic app icon, rendered from design/AppIcon.svg
 App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+*.keychain-db
