@@ -457,3 +457,40 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(AlarmTone(rawValue: "pulse"), .pulse)
     }
 }
+
+final class CloudSyncTests: XCTestCase {
+    private let a = AlarmSpec(hour: 7, minute: 0, label: "a")
+    private let b = AlarmSpec(hour: 8, minute: 0, label: "b")
+    private func snap(_ alarms: [AlarmSpec], _ groups: [String] = []) -> SyncSnapshot {
+        SyncSnapshot(alarms: alarms, groups: groups)
+    }
+
+    func testMissingRemoteNeverDeletes() {
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([a]), remote: nil), snap([a]))
+    }
+    func testFirstSyncIsUnion() {
+        XCTAssertEqual(CloudSync.merge(base: nil, local: snap([a]), remote: snap([b])).alarms.map(\.id), [a.id, b.id])
+    }
+    func testDeletionPropagatesBothWays() {
+        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([a]), remote: snap([])).alarms.isEmpty)
+        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([]), remote: snap([a])).alarms.isEmpty)
+    }
+    func testEditBeatsDeletion() {
+        var edited = a; edited.hour = 9
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([]), remote: snap([edited])).alarms.first?.hour, 9)
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([edited]), remote: snap([])).alarms.first?.hour, 9)
+    }
+    func testOnlyChangedSideWins() {
+        var edited = a; edited.isEnabled = false
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([a]), remote: snap([edited])), snap([edited]))
+        XCTAssertEqual(CloudSync.merge(base: snap([a]), local: snap([edited]), remote: snap([a])), snap([edited]))
+    }
+    func testDeviceStateIsNotSynced() {
+        var scheduled = a; scheduled.systemIDs = ["x"]; scheduled.skipToken = UUID()
+        XCTAssertEqual(snap([scheduled]), snap([a]))
+    }
+    func testGroupRemoval() {
+        XCTAssertEqual(CloudSync.merge(base: snap([], ["work"]), local: snap([], ["work"]), remote: snap([])).groups, [])
+        XCTAssertEqual(CloudSync.merge(base: nil, local: snap([], ["work"]), remote: snap([], ["home"])).groups, ["home", "work"])
+    }
+}

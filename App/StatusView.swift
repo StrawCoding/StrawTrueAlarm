@@ -19,6 +19,13 @@ struct StatusView: View {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     } label: { Label("開啟 App 系統設定", systemImage: "gear") }
                 }
+                #if APPSTORE
+                Section("會員") {
+                    NavigationLink {
+                        MembershipView()
+                    } label: { Label("會員與 iCloud 同步", systemImage: "icloud") }
+                }
+                #else
                 Section("支持開發") {
                     NavigationLink {
                         SupportView()
@@ -34,6 +41,7 @@ struct StatusView: View {
                         }
                     }
                 }
+                #endif
                 Section("關於") {
                     LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? String(localized: "未知"))
                     Link("GitHub 原始碼", destination: URL(string: "https://github.com/StrawCoding/StrawTrueAlarm")!)

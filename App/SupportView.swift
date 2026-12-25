@@ -1,3 +1,4 @@
+#if !APPSTORE
 import SwiftUI
 import StrawTrueAlarmCore
 
@@ -194,3 +195,4 @@ struct SupportView: View {
         .contentShape(Rectangle())
     }
 }
+#endif

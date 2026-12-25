@@ -330,6 +330,55 @@ final class AppModel: ObservableObject {
         else { report(errors.joined(separator: "\n"), error: true) }
     }
 
+    var isLoaded: Bool { hasLoaded }
+    var syncSnapshot: SyncSnapshot { SyncSnapshot(alarms: alarms, groups: groups) }
+
+    /// Make this device match a merged snapshot. Only alarms whose synced fields differ are
+    /// rescheduled, so a ringing or skipped alarm that did not change is left alone.
+    func applySync(_ merged: SyncSnapshot) async -> Bool {
+        guard hasLoaded, !isBusy else { return false }
+        isBusy = true
+        defer { isBusy = false }
+        var failures: [String] = []
+        let wanted = Set(merged.alarms.map(\.id))
+        for alarm in alarms where !wanted.contains(alarm.id) {
+            var off = alarm
+            off.isEnabled = false
+            do {
+                let (_, outcome) = try await scheduler.apply(off)
+                guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed(String(localized: "無法確認鬧鐘已取消。", table: "Errors")) }
+                alarms.removeAll { $0.id == alarm.id }
+                verified.removeValue(forKey: alarm.id)
+            } catch { failures.append("\(alarm.displayName)：\(error.localizedDescription)") }
+        }
+        for incoming in merged.alarms {
+            let prior = alarms.first { $0.id == incoming.id }
+            if prior?.syncable == incoming { continue }
+            var desired = incoming
+            desired.systemIDs = prior?.systemIDs ?? []
+            if desired.isEnabled, let fixed = desired.oneTimeDate, fixed <= Date() { desired.isEnabled = false }
+            do {
+                let (updated, outcome) = try await scheduler.apply(desired)
+                upsert(updated)
+                verified[updated.id] = outcome.scheduledAfterApply
+            } catch {
+                // Keep the data; the next reconcile retries the system schedule.
+                upsert(desired)
+                verified[desired.id] = false
+                failures.append("\(desired.displayName)：\(error.localizedDescription)")
+            }
+        }
+        groups = merged.groups
+        persistGroups()
+        do { try store.save(alarms) }
+        catch {
+            report(String(localized: "儲存失敗：\(error.localizedDescription)", table: "Errors"), error: true)
+            return false
+        }
+        if !failures.isEmpty { report(failures.joined(separator: "\n"), error: true) }
+        return true
+    }
+
     func nextAlarm(after now: Date) -> (alarm: AlarmSpec, date: Date)? {
         alarms.compactMap { alarm -> (alarm: AlarmSpec, date: Date)? in
             guard verified[alarm.id] == true,

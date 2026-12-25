@@ -21,9 +21,21 @@ struct StrawTrueAlarmApp: App {
                 model.load()
                 loaded = true
                 await model.reconcile()
+                #if APPSTORE
+                await Membership.shared.start()
+                CloudSyncController.shared.start(model: model)
+                await CloudSyncController.shared.sync(model: model)
+                #endif
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active && loaded { Task { await model.reconcile() } }
+                if phase == .active && loaded {
+                    Task {
+                        await model.reconcile()
+                        #if APPSTORE
+                        await CloudSyncController.shared.sync(model: model)
+                        #endif
+                    }
+                }
             }
         }
     }
