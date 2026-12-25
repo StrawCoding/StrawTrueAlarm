@@ -399,17 +399,38 @@ final class AlarmSchedulerTests: XCTestCase {
         XCTAssertEqual(restored.systemIDs.count, 1)
     }
 
+    func testSkipUsesFewerBackupsAtSystemLimitAndCanStillRestore() async throws {
+        let engine = MockEngine(nativeRecurrence: true)
+        let scheduler = makeScheduler(engine)
+        var originals: [AlarmSpec] = []
+        for minute in 0..<3 { originals.append(try await scheduler.apply(AlarmSpec(hour: 7, minute: minute)).updated) }
+        await engine.limit(to: 9)
+        var skipped: [AlarmSpec] = []
+        for alarm in originals { skipped.append(try await scheduler.skipNext(alarm, backups: 2).updated) }
+        XCTAssertEqual(skipped.map(\.systemIDs.count), [3, 3, 2])
+        await engine.limit(to: 8)
+        let later = try XCTUnwrap(skipped[0].skippedOccurrence).addingTimeInterval(600)
+        let restorer = AlarmScheduler(engine: engine, calendar: calendar, now: { later })
+        for alarm in skipped {
+            let (restored, _) = try await restorer.restoreSkipped(alarm)
+            XCTAssertEqual(restored.systemIDs.count, 1)
+            let exists = try await restorer.isScheduled(restored)
+            XCTAssertTrue(exists)
+        }
+    }
+
     func testWeeklySkipStagingFailurePreservesOriginal() async throws {
         let engine = MockEngine(nativeRecurrence: true)
         let scheduler = makeScheduler(engine)
         let (original, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30, weekdays: [.monday]))
-        await engine.injectScheduleFailure()
+        await engine.limit(to: 1)
         do {
             _ = try await scheduler.skipNext(original)
             XCTFail("Expected failure")
         } catch {}
         let stillExists = try await scheduler.isScheduled(original)
         XCTAssertTrue(stillExists)
+        await engine.limit(to: 100)
         let (skipped, _) = try await scheduler.skipNext(original)
         XCTAssertEqual(skipped.systemIDs.count, 4)
         let next = try XCTUnwrap(skipped.skippedOccurrence)

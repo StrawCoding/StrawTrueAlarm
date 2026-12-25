@@ -5,6 +5,8 @@ import StrawTrueAlarmCore
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
+    /// Alarms a batch skip could not change; they will still ring.
+    @Published var skipFailure: String?
     private var hasLoaded = false
     @Published private(set) var alarms: [AlarmSpec] = []
     @Published private(set) var groups: [String] = []
@@ -181,13 +183,14 @@ final class AppModel: ObservableObject {
         var failures: [String] = []
         for alarm in targets {
             do {
-                let (updated, outcome) = try await scheduler.skipNext(alarm)
+                let (updated, outcome) = try await scheduler.skipNext(alarm, backups: targets.count > 1 ? 2 : 4)
                 guard outcome.matchesDesired else { throw AlarmEngineError.scheduleFailed(String(localized: "略過驗證失敗。", table: "Errors")) }
                 upsert(updated); verified[updated.id] = true
                 try store.save(alarms)
             } catch { failures.append("\(alarm.displayName)：\(error.localizedDescription)") }
         }
         report(failures.isEmpty ? String(localized: "已略過下一次", table: "Errors") : failures.joined(separator: "\n"), error: !failures.isEmpty)
+        skipFailure = failures.isEmpty ? nil : failures.joined(separator: "\n")
         return !targets.isEmpty && failures.isEmpty
     }
 

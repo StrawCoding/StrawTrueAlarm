@@ -7,6 +7,7 @@ public actor MockEngine: AlarmEngine {
     private var scheduled: [String: Date] = [:]
     public private(set) var cancelledIDs: [String] = []
     private var failNextSchedule = false
+    private var capacity = Int.max
     private var alerting = Set<String>()
     public private(set) var stoppedIDs: [String] = []
     private var sequence = 0
@@ -24,11 +25,15 @@ public actor MockEngine: AlarmEngine {
         scheduled.removeValue(forKey: systemID)
     }
 
+    /// Simulates the system's cap on alarms per app.
+    public func limit(to count: Int) { capacity = count }
+
     public func injectScheduleFailure() {
         failNextSchedule = true
     }
 
     public func schedule(alarm: AlarmSpec, fireDate: Date) async throws -> String {
+        if scheduled.count >= capacity { throw AlarmEngineError.scheduleFailed("limit") }
         if failNextSchedule {
             failNextSchedule = false
             throw AlarmEngineError.scheduleFailed("injected")

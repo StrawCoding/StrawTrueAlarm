@@ -94,6 +94,9 @@ struct AlarmCollectionView: View {
                 moving = false; selecting = false; selected.removeAll()
             }
         }
+        .alert("部分鬧鐘未略過，仍會響鈴", isPresented: Binding(get: { model.skipFailure != nil }, set: { if !$0 { model.skipFailure = nil } })) {
+            Button("好", role: .cancel) {}
+        } message: { Text(model.skipFailure ?? "") }
         .alert("新增群組", isPresented: $createEmpty) {
             TextField("群組名稱", text: $newName)
             Button("取消", role: .cancel) {}
