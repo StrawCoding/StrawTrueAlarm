@@ -104,7 +104,7 @@ https://github.com/StrawCoding/StrawTrueAlarm/releases/latest/download/source.js
 
 ## v0.4.1
 - 新增 Ember Clock 原創 App Icon：深石墨底、暖橘色鬧鐘與簡潔指針。
-- 可編輯向量原稿：[`design/AppIcon.svg`](design/AppIcon.svg)。本機先安裝 `brew install xcodegen imagemagick`，執行 `python3 scripts/generate-tones.py` 與 `bash scripts/generate-app-icon.sh`，再執行 `xcodegen generate`。
+- 可編輯向量原稿：[`design/AppIcon.svg`](design/AppIcon.svg)。本機先安裝 `brew install xcodegen`，執行 `python3 scripts/generate-tones.py` 與 `bash scripts/generate-app-icon.sh`，再執行 `xcodegen generate`。
 - CI 產生 1024×1024 無透明度的圖示，並驗證 AppIcon 已編入資源及 Info.plist。
 
 ## v0.4.0

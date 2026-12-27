@@ -2,13 +2,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
-command -v magick >/dev/null || { echo "Install ImageMagick: brew install imagemagick" >&2; exit 1; }
-# Render the editable vector master to a full-bleed, opaque RGB iOS icon.
-magick -background '#101116' -density 96 "$ROOT/design/AppIcon.svg" \
-  -resize 1024x1024! -alpha remove -alpha off -strip -colorspace sRGB \
-  -define png:color-type=2 "PNG24:$OUT"
-test -s "$OUT"
-test "$(magick identify -format '%wx%h' "$OUT")" = "1024x1024"
-sips -g hasAlpha "$OUT" | grep -Eq 'hasAlpha: no'
-echo "Generated opaque 1024x1024 AppIcon.png"
-
+# design/AppIcon-1024.png is the checked-in render of design/AppIcon.svg.
+# After editing the SVG, re-render it with librsvg (ImageMagick's own SVG renderer
+# misplaces the bells and stripes the gradients):
+#   rsvg-convert -w 1024 -h 1024 design/AppIcon.svg | magick - -alpha off PNG24:design/AppIcon-1024.png
+cp "$ROOT/design/AppIcon-1024.png" "$OUT"
+echo "Copied 1024x1024 AppIcon.png"
