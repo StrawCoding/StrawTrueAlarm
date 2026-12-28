@@ -131,7 +131,8 @@ struct AlarmEditView: View {
                 }
                 Button("永久關閉", role: .destructive) { save(prepared) }
                 Button("取消", role: .cancel) {}
-            } message: { Text("下一次不響，之後恢復原排程。系統會預先註冊備援鬧鐘。") }
+            } message: { Text(LocalizedStringKey(model.isNative && draft.skipToken == nil
+                ? "下一次不響，之後恢復原排程。系統會預先註冊備援鬧鐘。" : "關閉後不會再響，直到重新開啟。")) }
             .interactiveDismissDisabled(saving)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }
