@@ -24,6 +24,7 @@ jobs:
             --output-partial-info-plist car/partial.plist
           test -s car/Assets.car
           xcrun assetutil --info car/Assets.car | tee car/assetutil.json
+          xcrun assetutil --info design/emulated-Assets.car | tee car/assetutil-emulated.json
           xcodebuild -version
       - uses: actions/upload-artifact@v4
         with:
