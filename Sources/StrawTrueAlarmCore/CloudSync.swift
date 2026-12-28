@@ -52,7 +52,9 @@ public extension AlarmSpec {
             calendar.nextDate(after: fixed, matching: match, matchingPolicy: .nextTime),
             calendar.nextDate(after: fixed, matching: match, matchingPolicy: .nextTime, direction: .backward)
         ].compactMap { $0 }
-        guard let nearest = candidates.min(by: { abs($0.timeIntervalSince(fixed)) < abs($1.timeIntervalSince(fixed)) })
+        // Time zones differ by at most about half a day; anything farther is a different day.
+        guard let nearest = candidates.min(by: { abs($0.timeIntervalSince(fixed)) < abs($1.timeIntervalSince(fixed)) }),
+              abs(nearest.timeIntervalSince(fixed)) <= 13 * 3600
         else { return self }
         var copy = self
         copy.oneTimeDate = nearest

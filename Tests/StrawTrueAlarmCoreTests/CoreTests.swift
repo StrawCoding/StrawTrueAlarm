@@ -209,7 +209,7 @@ final class AlarmSchedulerTests: XCTestCase {
         let engine = MockEngine(nativeRecurrence: true)
         let scheduler = makeScheduler(engine)
         let future = referenceNow.addingTimeInterval(120)
-        let (scheduled, _) = try await scheduler.apply(AlarmSpec(hour: 7, minute: 30, oneTimeDate: future))
+        let (scheduled, _) = try await scheduler.apply(AlarmSpec(hour: 6, minute: 2, oneTimeDate: future))
         XCTAssertEqual(scheduled.nativeRecurring, false)
         XCTAssertEqual(NextFireCalculator.nextFire(for: scheduled, after: referenceNow, calendar: calendar), future)
         XCTAssertNil(NextFireCalculator.nextFire(for: scheduled, after: future, calendar: calendar))
