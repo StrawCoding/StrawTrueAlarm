@@ -33,7 +33,7 @@ public actor AlarmScheduler {
 
     public init(
         engine: AlarmEngine,
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.engine = engine
@@ -101,6 +101,10 @@ public actor AlarmScheduler {
             }
         }
         if alarm.isEnabled, let fixed = alarm.oneTimeDate {
+            let aligned = alarm.realigningOneTime(calendar: calendar)
+            if aligned.oneTimeDate != fixed, let moved = aligned.oneTimeDate, moved > now(), fixed > now() {
+                return try await apply(aligned)
+            }
             if try await isScheduled(alarm) {
                 return (alarm, ApplyOutcome(alarmID: alarm.id, desiredEnabled: true,
                     scheduledAfterApply: true, provenance: engine.provenance))

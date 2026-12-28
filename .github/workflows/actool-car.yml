@@ -2,8 +2,9 @@ name: actool-car
 
 # Compile the asset catalog with Apple's actool for the Linux (xtool) release build.
 on:
+  workflow_dispatch:
   push:
-    branches: [ci/actool-car]
+    paths: ["design/AppIcon-1024.png", "App/Assets.xcassets/**", ".github/workflows/actool-car.yml"]
 
 permissions:
   contents: read

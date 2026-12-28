@@ -52,3 +52,8 @@
 "%@：%@ %lld/%lld 筆" = "%@: %@ %lld/%lld";
 "啟用" = "Enabled";
 "停用" = "Disabled";
+"有 %lld 筆鬧鐘無法讀取，原始檔案已另存備份。" = "%lld alarms could not be read. The original file was backed up.";
+"已另存損壞檔案並重新開始。" = "Damaged file saved. Started with an empty list.";
+"鬧鐘資料尚未讀取成功，無法變更。" = "Alarm data has not loaded, so nothing can be changed.";
+"系統排程清理失敗：%@" = "Could not clean up system schedules: %@";
+"通知數量已達 iOS 上限，請停用部分鬧鐘。" = "iOS notification limit reached. Turn off some alarms.";

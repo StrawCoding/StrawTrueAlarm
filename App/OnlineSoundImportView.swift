@@ -9,7 +9,8 @@ private final class AudioDownloadRedirects: NSObject, URLSessionTaskDelegate {
     init(youtube: Bool) { self.youtube = youtube }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        guard youtube, let url = request.url, LocalOnlineAudio.isMediaURL(url) else {
+        guard let url = request.url, url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
+              !youtube || LocalOnlineAudio.isMediaURL(url) else {
             completionHandler(nil); return
         }
         completionHandler(request)

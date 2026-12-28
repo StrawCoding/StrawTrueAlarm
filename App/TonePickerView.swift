@@ -11,6 +11,9 @@ struct TonePickerView: View {
     @State private var importing = false
     @State private var importingURL = false
     @State private var library: [ImportedAlarmSound] = []
+    @State private var working = false
+    @State private var deleting: ImportedAlarmSound?
+    @EnvironmentObject private var model: AppModel
     private var canAdjust: Bool { alarm.importedSoundID != nil || alarm.selectedTone != .system }
 
     var body: some View {
@@ -26,6 +29,8 @@ struct TonePickerView: View {
             }
             Section("我的鈴聲") {
                 Button("從檔案匯入", systemImage: "square.and.arrow.down") { stop(); importing = true }
+                    .disabled(working)
+                if working { HStack { ProgressView(); Text("正在處理音訊") } }
                 Button("youtube_import", systemImage: "link") { stop(); importingURL = true }
                 ForEach(library) { item in
                     HStack {
@@ -41,7 +46,9 @@ struct TonePickerView: View {
                         Button {
                             var draft = alarm; draft.importedSoundID = item.id; preview(draft)
                         } label: { Image(systemName: "play.circle").font(.title2) }.buttonStyle(.borderless)
+                            .accessibilityLabel(Text("試聽 \(item.name)"))
                     }
+                    .swipeActions { Button("刪除", role: .destructive) { stop(); deleting = item } }
                 }
                 Text("可匯入你有權使用的原版 Apple 鈴聲檔或其他音訊（29 秒內）。iOS 不開放直接讀取完整時鐘鈴聲庫。").font(.footnote).foregroundStyle(.secondary)
             }
@@ -76,13 +83,38 @@ struct TonePickerView: View {
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
-            do {
-                let item = try AlarmSoundLibrary.importFile(result.get())
-                library = AlarmSoundLibrary.list()
-                alarm.importedSoundID = item.id; alarm.importedSoundName = item.name
-                previewError = nil
-            } catch { previewError = error.localizedDescription }
+            guard case .success(let url) = result else {
+                if case .failure(let error) = result { previewError = error.localizedDescription }
+                return
+            }
+            working = true
+            Task {
+                defer { working = false }
+                do {
+                    let item = try await Task.detached(priority: .userInitiated) {
+                        try AlarmSoundLibrary.importFile(url)
+                    }.value
+                    library = AlarmSoundLibrary.list()
+                    alarm.importedSoundID = item.id; alarm.importedSoundName = item.name
+                    previewError = nil
+                } catch { previewError = error.localizedDescription }
+            }
         }
+        .confirmationDialog("刪除鈴聲？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { item in
+            Button("刪除", role: .destructive) {
+                Task {
+                    if alarm.importedSoundID == item.id {
+                        alarm.importedSoundID = nil; alarm.importedSoundName = nil
+                        alarm.tone = .system; alarm.volumePercent = nil
+                    }
+                    await model.removeImportedSound(item.id)
+                    AlarmSoundLibrary.delete(item.id)
+                    library = AlarmSoundLibrary.list()
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { _ in Text("使用這個鈴聲的鬧鐘會改用系統預設。") }
     }
     private func toneRow(_ tone: AlarmTone) -> some View {
         HStack {
@@ -110,7 +142,7 @@ struct TonePickerView: View {
                 } label: {
                     Image(systemName: "play.circle").font(.title2)
                 }.buttonStyle(.borderless)
-                    .accessibilityLabel(Text("試聽目前鈴聲"))
+                    .accessibilityLabel(Text("試聽 \(tone.title)"))
             }
         }
     }
@@ -121,10 +153,17 @@ struct TonePickerView: View {
             previewError = String(localized: "找不到鈴聲資源。"); return
         }
         do {
+            // Preview must be audible with the silent switch on, as an alarm would be.
+            try AVAudioSession.sharedInstance().setCategory(.playback)
+            try AVAudioSession.sharedInstance().setActive(true)
             let next = try AVAudioPlayer(contentsOf: url)
             player = next
             if !next.play() { previewError = String(localized: "無法試聽鈴聲。") }
         } catch { previewError = error.localizedDescription }
     }
-    private func stop() { player?.stop(); player = nil }
+    private func stop() {
+        guard player != nil else { return }
+        player?.stop(); player = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
 }

@@ -6,6 +6,10 @@ name: release-signed
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: "版本號（需大於已上架版本）"
+        type: string
+        required: true
       upload_testflight:
         description: "上傳到 App Store Connect／TestFlight（會對外可見，預設關閉）"
         type: boolean
@@ -84,13 +88,17 @@ jobs:
           echo "SIGNING_DIR=$RUNNER_TMP_DIR" >> "$GITHUB_ENV"
 
       - name: Generate Xcode project
+        env:
+          STA_VERSION: ${{ inputs.version }}
         run: |
           brew install xcodegen imagemagick
           python3 scripts/prepare-appstore.py
           python3 scripts/generate-tones.py
-          bash scripts/generate-app-icon.sh
+          cp design/AppIcon-1024.png App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           # project.yml pins CFBundleVersion; App Store Connect needs a new one for every upload.
           sed -i '' -E "s/CFBundleVersion: \"[0-9]+\"/CFBundleVersion: \"$((100 + GITHUB_RUN_NUMBER))\"/" project.yml
+          [[ "$STA_VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "版本號格式錯誤"; exit 1; }
+          sed -i '' -E "s/CFBundleShortVersionString: \"[0-9.]+\"/CFBundleShortVersionString: \"$STA_VERSION\"/" project.yml
           xcodegen generate
 
       - name: Archive (manual signing, App Store distribution)

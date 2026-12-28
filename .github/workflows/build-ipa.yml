@@ -21,6 +21,7 @@ jobs:
       - name: Validate localization resources
         run: |
           set -euo pipefail
+          python3 scripts/check-localizations.py
           for lang in zh-Hant zh-Hans en ja ko; do
             plutil -lint "App/$lang.lproj/Localizable.strings"
             plutil -lint "App/$lang.lproj/Errors.strings"

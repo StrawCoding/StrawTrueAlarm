@@ -10,6 +10,29 @@ public enum AlarmTone: String, Codable, CaseIterable, Sendable {
     case system, sunrise, digital, bell, pulse
     case piano, chime, marimba, breeze, orbit, sonar, arcade, metro, retro, twinbell, urgent, beacon
     public var filename: String? { self == .system ? nil : "sta-\(rawValue).wav" }
+    /// A tone added by a newer version must not make the whole alarm unreadable.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = AlarmTone(rawValue: raw) ?? .system
+    }
+}
+
+public extension Set where Element == Weekday {
+    static var workdays: Set<Weekday> { [.monday, .tuesday, .wednesday, .thursday, .friday] }
+    static var weekend: Set<Weekday> { [.saturday, .sunday] }
+}
+
+/// Decodes a saved alarm list one record at a time so one bad record does not lose the rest.
+public enum AlarmArchive {
+    private struct Failable: Decodable {
+        let value: AlarmSpec?
+        init(from decoder: Decoder) throws { value = try? AlarmSpec(from: decoder) }
+    }
+    public static func decode(_ data: Data) throws -> (alarms: [AlarmSpec], dropped: Int) {
+        let records = try JSONDecoder().decode([Failable].self, from: data)
+        let alarms = records.compactMap(\.value)
+        return (alarms, records.count - alarms.count)
+    }
 }
 
 /// An alarm owned by StrawTrueAlarm. The app's own store is the ownership proof:

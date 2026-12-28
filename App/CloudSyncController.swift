@@ -15,6 +15,7 @@ final class CloudSyncController: ObservableObject {
     @Published private(set) var message: String?
     private var cancellables: Set<AnyCancellable> = []
     private var syncing = false
+    private var pending = false
 
     /// What this device last synced, tied to the iCloud account it was synced with.
     private struct Base: Codable {
@@ -26,12 +27,20 @@ final class CloudSyncController: ObservableObject {
             .appendingPathComponent("sync-base.json")
     }
     private var enabled: Bool { UserDefaults.standard.object(forKey: Self.toggleKey) as? Bool ?? true }
+    /// Empty when the system exposes no Documents identity; account switches arrive as notifications.
+    private var account: Data {
+        FileManager.default.ubiquityIdentityToken
+            .flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: false) } ?? Data()
+    }
 
     func start(model: AppModel) {
         guard cancellables.isEmpty else { return }
         NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in Task { await self?.sync(model: model) } }
+            .sink { [weak self] note in
+                let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
+                Task { await self?.received(reason: reason, model: model) }
+            }
             .store(in: &cancellables)
         model.$alarms.map { _ in () }.merge(with: model.$groups.map { _ in () })
             .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
@@ -40,13 +49,23 @@ final class CloudSyncController: ObservableObject {
         cloud.synchronize()
     }
 
+    private func received(reason: Int?, model: AppModel) async {
+        if reason == NSUbiquitousKeyValueStoreQuotaViolationChange {
+            message = String(localized: "鬧鐘資料超過 iCloud 上限。"); return
+        }
+        // A new account or a first download: forget the old history so nothing reads as deleted.
+        if reason == NSUbiquitousKeyValueStoreAccountChange || reason == NSUbiquitousKeyValueStoreInitialSyncChange {
+            try? FileManager.default.removeItem(at: baseURL)
+        }
+        await sync(model: model)
+    }
+
     func sync(model: AppModel) async {
-        guard !syncing, enabled, Membership.shared.isMember, model.isLoaded, !model.isBusy else { return }
-        guard let token = FileManager.default.ubiquityIdentityToken,
-              let account = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: false)
-        else { message = String(localized: "請先在系統設定登入 iCloud。"); return }
+        guard enabled, Membership.shared.isMember, model.isLoaded else { return }
+        if syncing || model.isBusy { pending = true; retry(model: model); return }
         syncing = true
         defer { syncing = false }
+        pending = false
 
         var remote: SyncSnapshot?
         if let data = cloud.data(forKey: dataKey) {
@@ -56,6 +75,7 @@ final class CloudSyncController: ObservableObject {
             }
             remote = decoded
         }
+        let account = account
         var base: SyncSnapshot?
         if let data = try? Data(contentsOf: baseURL), let saved = try? JSONDecoder().decode(Base.self, from: data),
            saved.account == account {
@@ -63,10 +83,10 @@ final class CloudSyncController: ObservableObject {
         }
         let local = model.syncSnapshot
         // A new device may not have downloaded yet: an empty device never writes first.
-        if remote == nil && local.alarms.isEmpty && local.groups.isEmpty { return }
+        if remote == nil && base == nil && local.alarms.isEmpty && local.groups.isEmpty { return }
 
         let merged = CloudSync.merge(base: base, local: local, remote: remote)
-        guard await model.applySync(merged) else { return }
+        guard let failed = await model.applySync(merged) else { return }
         do {
             if merged != remote {
                 let data = try JSONEncoder().encode(merged)
@@ -75,8 +95,23 @@ final class CloudSyncController: ObservableObject {
                 cloud.synchronize()
             }
             try JSONEncoder().encode(Base(account: account, snapshot: merged)).write(to: baseURL, options: .atomic)
-            lastSync = Date(); message = nil
+            lastSync = Date()
+            message = failed.isEmpty ? nil : failed.joined(separator: "\n")
         } catch { message = error.localizedDescription }
+    }
+
+    /// Changes that arrive while busy are applied once the current work finishes.
+    private var retrying = false
+    private func retry(model: AppModel) {
+        guard !retrying else { return }
+        retrying = true
+        Task {
+            for _ in 0..<60 where pending {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if !syncing && !model.isBusy { await sync(model: model) }
+            }
+            retrying = false
+        }
     }
 }
 #endif

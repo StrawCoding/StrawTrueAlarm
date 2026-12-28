@@ -15,10 +15,19 @@ struct AlarmStore {
         }
     }
 
-    func load() throws -> [AlarmSpec] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-        let data = try Data(contentsOf: url)
-        return try JSONDecoder().decode([AlarmSpec].self, from: data)
+    /// `dropped` counts unreadable records; the original file is copied aside before anyone can overwrite it.
+    func load() throws -> (alarms: [AlarmSpec], dropped: Int) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return ([], 0) }
+        let result = try AlarmArchive.decode(Data(contentsOf: url))
+        if result.dropped > 0 { try preserve() }
+        return result
+    }
+
+    /// Keep a copy of the current file for recovery.
+    func preserve() throws {
+        let copy = url.deletingLastPathComponent()
+            .appendingPathComponent("alarms-damaged-\(Int(Date().timeIntervalSince1970)).json")
+        try FileManager.default.copyItem(at: url, to: copy)
     }
 
     func save(_ alarms: [AlarmSpec]) throws {

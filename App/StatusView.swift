@@ -42,7 +42,11 @@ struct StatusView: View {
                 BackupSection()
                 Section("關於") {
                     LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? String(localized: "未知"))
+                    #if APPSTORE
+                    Link("意見回饋", destination: URL(string: "https://github.com/StrawCoding/StrawTrueAlarm/issues")!)
+                    #else
                     Link("GitHub 原始碼", destination: URL(string: "https://github.com/StrawCoding/StrawTrueAlarm")!)
+                    #endif
                 }
             }
             .navigationTitle("設定")

@@ -58,9 +58,15 @@ struct BackupSection: View {
                 guard let backup = pending else { return }
                 pending = nil
                 Task {
-                    let ok = await model.applySync(AlarmBackup.restoring(backup, onto: model.syncSnapshot))
-                    message = ok ? String(localized: "匯入完成：\(backup.alarms.count) 個鬧鐘")
-                                 : String(localized: "匯入失敗，請再試一次。")
+                    guard let failed = await model.applySync(AlarmBackup.restoring(backup, onto: model.syncSnapshot)) else {
+                        message = String(localized: "匯入失敗，請再試一次。"); return
+                    }
+                    var lines = [String(localized: "匯入完成：\(backup.alarms.count) 個鬧鐘")]
+                    if !failed.isEmpty {
+                        lines.append(String(localized: "以下 \(failed.count) 個鬧鐘沒有排程成功，不會響："))
+                        lines += failed
+                    }
+                    message = lines.joined(separator: "\n")
                 }
             }
             Button("取消", role: .cancel) { pending = nil }

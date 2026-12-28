@@ -4,7 +4,7 @@
 
 ## 需要
 
-- xtool 2.0.0-beta.5 以上（含 `_emulate actool`），並已用 `xtool xcode install` 安裝 Xcode 27.3
+- xtool 2.0.0-beta.5 以上，並已用 `xtool xcode install` 安裝 Xcode 27.3
 - 對應的 Swift 工具鏈在 `PATH`
 - `rcodesign`（apple-codesign 0.29）
 - Python 3，含 `cryptography`、`PyYAML`
@@ -23,11 +23,16 @@
 
 ```sh
 export XTOOL=/path/to/xtool RCODESIGN=/path/to/rcodesign ASC_KEY_ID=XXXXXXXXXX
-scripts/local/build_appstore.sh 206
-python3 scripts/local/upload_testflight.py /tmp/sta-appstore/StrawTrueAlarm-1.0-206-appstore.ipa 206
+gh run download <actool-car 的 run id> -n car -D /tmp/sta-car
+STA_CAR_DIR=/tmp/sta-car scripts/local/build_appstore.sh 209 1.0.3
+python3 scripts/local/upload_testflight.py /tmp/sta-appstore/StrawTrueAlarm-1.0.3-209-appstore.ipa 209
 ```
 
 建置號必須比已上傳過的大。
+
+## 圖示資源
+
+圖示必須用蘋果的 `actool` 編譯（`.github/workflows/actool-car.yml`）。Linux 的模擬版會讓 TestFlight 顯示預設圖（xtool-org/AssetKit#15）。
 
 ## 和 Xcode 建置的差異
 

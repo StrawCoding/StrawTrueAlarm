@@ -19,7 +19,7 @@ struct SupportView: View {
         membership.products.first { $0.id.hasSuffix(".lifetime.\(amount)") }
     }
     private func isAvailable(_ amount: Int) -> Bool { product(for: amount) != nil }
-    private func priceText(_ amount: Int) -> String { product(for: amount)?.displayPrice ?? "NT$\(amount)" }
+    private func priceText(_ amount: Int) -> String { product(for: amount)?.displayPrice ?? "—" }
     #else
     private func isAvailable(_ amount: Int) -> Bool { SupportConfiguration.destination(for: amount, links: links) != nil }
     private func priceText(_ amount: Int) -> String { "NT$\(amount)" }
@@ -38,6 +38,14 @@ struct SupportView: View {
         Tier(id: 150, title: "支持持續開發", detail: "幫助改善使用體驗", icon: "heart.circle"),
         Tier(id: 300, title: "熱情贊助", detail: "支持專案長期維護", icon: "sparkles")
     ]
+
+    private var unavailableText: String {
+        #if APPSTORE
+        membership.isLoading ? "載入中" : "尚未取得價格"
+        #else
+        "尚未開放"
+        #endif
+    }
 
     private var links: [String: String] {
         Bundle.main.object(forInfoDictionaryKey: "STADonationLinks") as? [String: String] ?? [:]
@@ -68,7 +76,9 @@ struct SupportView: View {
                     unavailable
                 }
                 #endif
+                #if !APPSTORE
                 community
+                #endif
                 #if APPSTORE
                 storeFooter
                 #else
@@ -157,7 +167,7 @@ struct SupportView: View {
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(LocalizedStringKey(tier.title)).font(.subheadline.weight(.semibold))
-                    Text(LocalizedStringKey(enabled ? tier.detail : "尚未開放")).font(.caption).foregroundStyle(.secondary)
+                    Text(LocalizedStringKey(enabled ? tier.detail : unavailableText)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Text(priceText(tier.id)).font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -227,6 +237,9 @@ struct SupportView: View {
                 ForEach(tiers) { tier in tierCard(tier) }
                 paymentButton
                 if let message = membership.message { Text(message).font(.footnote).foregroundStyle(.orange) }
+                if membership.products.isEmpty && !membership.isLoading {
+                    Button("重新載入", systemImage: "arrow.clockwise") { Task { await membership.loadProducts() } }
+                }
             }
         }
     }

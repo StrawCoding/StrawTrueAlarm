@@ -12,10 +12,9 @@ struct AlarmEditView: View {
     @State private var error: String?
     @State private var saving = false
     @State private var confirmDisable = false
+    @State private var pickedDate = false
 
     enum Recurrence: String, CaseIterable { case once = "單次", daily = "每天", weekdays = "平日", weekend = "週末", custom = "自訂" }
-    static let workdays: Set<Weekday> = [.monday,.tuesday,.wednesday,.thursday,.friday]
-    static let weekends: Set<Weekday> = [.saturday,.sunday]
 
     init(alarm: AlarmSpec, isNew: Bool) {
         self.isNew = isNew
@@ -25,19 +24,33 @@ struct AlarmEditView: View {
         let date = editable.oneTimeDate ?? Calendar.current.date(bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date()
         _time = State(initialValue: date)
         _selected = State(initialValue: alarm.weekdays.isEmpty ? Set(Weekday.allCases) : alarm.weekdays)
-        let mode: Recurrence = alarm.oneTimeDate != nil ? .once : alarm.weekdays.isEmpty || alarm.weekdays.count == 7 ? .daily : alarm.weekdays == Self.workdays ? .weekdays : alarm.weekdays == Self.weekends ? .weekend : .custom
+        let mode: Recurrence = alarm.oneTimeDate != nil ? .once : alarm.weekdays.isEmpty || alarm.weekdays.count == 7 ? .daily : alarm.weekdays == .workdays ? .weekdays : alarm.weekdays == .weekend ? .weekend : .custom
         _recurrence = State(initialValue: mode)
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                if let token = liveSkipToken {
+                    Section {
+                        Text("此鬧鐘正在略過下一次。只能改名稱與群組；要改時間或鈴聲請先取消略過。").font(.footnote)
+                        Button("取消略過", systemImage: "arrow.uturn.backward") {
+                            saving = true
+                            Task {
+                                await model.restoreSkippedAlarm(draft.id, token: token, cancelException: true)
+                                if liveSkipToken == nil { draft.skipToken = nil; draft.skippedOccurrence = nil }
+                                else { error = model.message }
+                                saving = false
+                            }
+                        }.disabled(saving || model.isBusy)
+                    }
+                }
                 Section {
                     DatePicker("響鈴時間", selection: $time, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel).labelsHidden()
                         .frame(maxWidth: .infinity)
                     if recurrence == .once {
-                        DatePicker("日期", selection: $time, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                        DatePicker("日期", selection: Binding(get: { time }, set: { time = $0; pickedDate = true }), in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
                         Toggle("完成後自動刪除", isOn: Binding(get: { draft.deleteAfterFire == true }, set: { draft.deleteAfterFire = $0 }))
                         Text(LocalizedStringKey(draft.deleteAfterFire == true ? "響鈴時間已過且排程結束後，於下次同步移除。" : "完成後保留並停用；再次開啟時使用原時間，日期自動調整為今天或明天。"))
                             .font(.caption).foregroundStyle(.secondary)
@@ -106,6 +119,10 @@ struct AlarmEditView: View {
                     Button("略過下一次，之後自動恢復") {
                         saving = true
                         Task {
+                            // Keep name, tone and group edits, then skip.
+                            var edited = prepared
+                            edited.isEnabled = true
+                            if !(await model.save(edited)) { error = model.message; saving = false; return }
                             if await model.skipNextAlarms([draft.id]) { draft.isEnabled = true; dismiss() }
                             else { error = model.message ?? String(localized: "無法確認後續排程。") }
                             saving = false
@@ -130,16 +147,24 @@ struct AlarmEditView: View {
         let parts = Calendar.current.dateComponents([.hour,.minute], from: time)
         alarm.hour = parts.hour ?? 0
         alarm.minute = parts.minute ?? 0
-        alarm.oneTimeDate = recurrence == .once ? Calendar.current.dateInterval(of: .minute, for: time)?.start : nil
+        alarm.oneTimeDate = recurrence == .once ? oneTimeInstant : nil
         if recurrence != .once { alarm.deleteAfterFire = nil }
         switch recurrence {
         case .once, .daily: alarm.weekdays = []
-        case .weekdays: alarm.weekdays = Self.workdays
-        case .weekend: alarm.weekdays = Self.weekends
+        case .weekdays: alarm.weekdays = .workdays
+        case .weekend: alarm.weekdays = .weekend
         case .custom: alarm.weekdays = selected
         }
         return alarm
     }
+    /// Unless a date was chosen, a time already past today means tomorrow.
+    private var oneTimeInstant: Date? {
+        guard let start = Calendar.current.dateInterval(of: .minute, for: time)?.start else { return nil }
+        guard !pickedDate, start <= Date() else { return start }
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: start)
+        return Calendar.current.nextDate(after: Date(), matching: parts, matchingPolicy: .nextTime)
+    }
+    private var liveSkipToken: UUID? { model.alarms.first { $0.id == draft.id }?.skipToken }
     private var nextDate: Date? { NextFireCalculator.nextFire(for: prepared, after: Date(), calendar: .current) }
     private var valid: Bool { (recurrence != .custom || !selected.isEmpty) && (!draft.isEnabled || nextDate != nil) }
     private func requestSave() {

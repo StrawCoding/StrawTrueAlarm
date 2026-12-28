@@ -12,6 +12,7 @@ final class Membership: ObservableObject {
     @Published private(set) var products: [Product] = []
     @Published private(set) var isBusy = false
     @Published private(set) var message: String?
+    @Published private(set) var isLoading = false
     private var updates: Task<Void, Never>?
 
     func start() async {
@@ -36,7 +37,9 @@ final class Membership: ObservableObject {
     }
 
     func loadProducts() async {
-        guard products.isEmpty else { return }
+        guard products.isEmpty, !isLoading else { return }
+        isLoading = true; message = nil
+        defer { isLoading = false }
         products = ((try? await Product.products(for: Self.productIDs)) ?? []).sorted { $0.price < $1.price }
         if products.isEmpty { message = String(localized: "目前無法取得購買項目，請稍後再試。") }
     }

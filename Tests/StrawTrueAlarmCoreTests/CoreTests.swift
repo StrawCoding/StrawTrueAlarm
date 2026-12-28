@@ -493,8 +493,47 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(CloudSync.merge(base: nil, local: snap([a]), remote: snap([b])).alarms.map(\.id), [a.id, b.id])
     }
     func testDeletionPropagatesBothWays() {
-        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([a]), remote: snap([])).alarms.isEmpty)
-        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([]), remote: snap([a])).alarms.isEmpty)
+        let marked = SyncSnapshot(alarms: [], groups: [], deleted: [a.id])
+        XCTAssertTrue(CloudSync.merge(base: snap([a]), local: snap([a]), remote: marked).alarms.isEmpty)
+        let gone = CloudSync.merge(base: snap([a]), local: snap([]), remote: snap([a]))
+        XCTAssertTrue(gone.alarms.isEmpty)
+        XCTAssertEqual(gone.deleted, [a.id])
+    }
+
+    /// A second device that wrote before the cloud copy arrived must not lose its alarms.
+    func testLateDownloadNeverDeletes() {
+        let first = CloudSync.merge(base: nil, local: snap([b]), remote: nil)
+        let later = CloudSync.merge(base: first, local: snap([b]), remote: snap([a]))
+        XCTAssertEqual(Set(later.alarms.map(\.id)), [a.id, b.id])
+    }
+
+    func testReimportedAlarmClearsItsDeletionMarker() {
+        let merged = CloudSync.merge(base: snap([]), local: snap([a]),
+                                     remote: SyncSnapshot(alarms: [], groups: [], deleted: [a.id]))
+        XCTAssertEqual(merged.alarms.map(\.id), [a.id])
+        XCTAssertNil(merged.deleted)
+    }
+
+    func testGroupChangeKeepsScheduleAndOneTimeFollowsTimeZone() {
+        var moved = a; moved.group = "work"
+        XCTAssertTrue(a.keepsSchedule(for: moved))
+        var later = a; later.minute = 5
+        XCTAssertFalse(a.keepsSchedule(for: later))
+        var taipei = Calendar(identifier: .gregorian); taipei.timeZone = TimeZone(identifier: "Asia/Taipei")!
+        var tokyo = taipei; tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        let instant = taipei.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: 7))!
+        let once = AlarmSpec(hour: 7, minute: 0, oneTimeDate: instant)
+        XCTAssertEqual(once.realigningOneTime(calendar: tokyo).oneTimeDate, instant.addingTimeInterval(-3600))
+        XCTAssertEqual(once.realigningOneTime(calendar: taipei), once)
+    }
+
+    func testDamagedRecordsAndUnknownTonesDoNotLoseTheRest() throws {
+        var json = String(data: try JSONEncoder().encode([AlarmSpec(hour: 7, minute: 0, tone: .bell)]), encoding: .utf8)!
+        json = json.replacingOccurrences(of: "\"bell\"", with: "\"future-tone\"")
+        json.insert(contentsOf: "{\"hour\":1},", at: json.index(after: json.startIndex))
+        let result = try AlarmArchive.decode(Data(json.utf8))
+        XCTAssertEqual(result.dropped, 1)
+        XCTAssertEqual(result.alarms.first?.selectedTone, .system)
     }
     func testEditBeatsDeletion() {
         var edited = a; edited.hour = 9
@@ -543,5 +582,31 @@ final class AlarmBackupTests: XCTestCase {
                                            onto: SyncSnapshot(alarms: [a, other], groups: ["home"]))
         XCTAssertEqual(result.alarms.map(\.hour), [9, 8])
         XCTAssertEqual(result.groups, ["home", "work"])
+    }
+}
+
+final class NotificationPlanTests: XCTestCase {
+    func testBudgetNeverExceedsSystemLimit() {
+        var used = 0, scheduled = 0
+        while case let burst = NotificationPlan.burst(days: 1, otherPending: used), burst > 0 {
+            used += burst; scheduled += 1
+        }
+        XCTAssertLessThanOrEqual(used, NotificationPlan.systemLimit)
+        XCTAssertGreaterThanOrEqual(scheduled, 12)
+        XCTAssertEqual(NotificationPlan.burst(days: 5, otherPending: 60), 0)
+    }
+
+    func testRepeatingSlotsCarryIntoTheNextDay() {
+        let slots = NotificationPlan.slots(hour: 23, minute: 59, weekdays: [.saturday], burst: 3)
+        XCTAssertEqual(slots.map(\.components.weekday), [7, 7, 1])
+        XCTAssertEqual(slots[2].components.hour, 0)
+        XCTAssertEqual(slots[2].components.second, 30)
+    }
+
+    func testIdentifierParsing() {
+        let id = "sta-\(UUID().uuidString)-1800000000"
+        XCTAssertEqual(NotificationPlan.parse(id + "-3-w2")?.systemID, id)
+        XCTAssertEqual(NotificationPlan.parse(id + "-3")?.index, 3)
+        XCTAssertNil(NotificationPlan.parse("other"))
     }
 }

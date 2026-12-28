@@ -19,9 +19,9 @@
 | 模組 | 狀態 | 說明 |
 |---|---|---|
 | `StrawTrueAlarmCore`（SwiftPM） | M1 草稿 | 平台無關：`AlarmSpec`、`NextFireCalculator`、`AlarmEngine` 協定、`MockEngine`、`AlarmScheduler` |
-| `AlarmKitEngine`（`App/Engines/`） | 程式碼已寫，未編譯、未驗證 | iOS 26+，`AlarmManager` 排程；以 `#if canImport(AlarmKit)` 保護 |
-| `NotificationEngine`（`App/Engines/`） | 程式碼已寫，未編譯、未驗證 | iOS 17–25 後備，`UNCalendarNotificationTrigger`＋`.timeSensitive`，8 則、每則間隔 45 秒，不保證穿透靜音 |
-| SwiftUI App（`App/`） | 程式碼已寫，未編譯、未驗證 | 鬧鐘列表與編輯（時間、星期、名稱、啟用）、狀態頁、`AlarmStore`（JSON，Application Support）、`AppModel` |
+| `AlarmKitEngine`（`App/Engines/`） | CI 編譯通過；真機行為須另行驗證 | iOS 26+，`AlarmManager` 排程；以 `#if canImport(AlarmKit)` 保護 |
+| `NotificationEngine`（`App/Engines/`） | CI 編譯通過；真機行為須另行驗證 | iOS 17–25 後備，每週重複的 `UNCalendarNotificationTrigger`，每次最多 8 則、間隔 45 秒，全 App 控制在 64 則內；不保證穿透靜音或專注模式 |
+| SwiftUI App（`App/`） | CI 編譯通過；真機行為須另行驗證 | 鬧鐘列表與編輯（時間、星期、名稱、啟用）、狀態頁、`AlarmStore`（JSON，Application Support）、`AppModel` |
 | Xcode 專案 | `project.yml`（XcodeGen） | 本機不產生 `.xcodeproj`，CI 以 `xcodegen generate` 產生 |
 
 ## 重複規則

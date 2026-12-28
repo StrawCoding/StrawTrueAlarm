@@ -7,7 +7,10 @@ struct StrawTrueAlarmApp: App {
     @AppStorage("alarmAppearance") private var appearance = "dark"
     @State private var loaded = false
     @State private var permissionDenied = false
+    @State private var permissionMissing = false
     @Environment(\.openURL) private var openURL
+
+    init() { NotificationResponder.shared.install() }
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +25,7 @@ struct StrawTrueAlarmApp: App {
                 guard !loaded else { return }
                 model.load()
                 permissionDenied = !(await AlarmPermission.request())
+                permissionMissing = permissionDenied
                 loaded = true
                 await model.reconcile()
                 #if APPSTORE
@@ -29,6 +33,19 @@ struct StrawTrueAlarmApp: App {
                 CloudSyncController.shared.start(model: model)
                 await CloudSyncController.shared.sync(model: model)
                 #endif
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                if loaded { Task { await model.reconcile() } }
+            }
+            .safeAreaInset(edge: .top) {
+                if permissionMissing {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        Label("鬧鐘權限未開啟，鬧鐘不會響。點此前往設定。", systemImage: "bell.slash")
+                            .font(.footnote).frame(maxWidth: .infinity).padding(10)
+                    }.background(AlarmTheme.panel)
+                }
             }
             .alert("鬧鐘權限未開啟", isPresented: $permissionDenied) {
                 Button("前往設定") {
@@ -41,6 +58,7 @@ struct StrawTrueAlarmApp: App {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active && loaded {
                     Task {
+                        permissionMissing = !(await AlarmPermission.request())
                         await model.reconcile()
                         #if APPSTORE
                         await CloudSyncController.shared.sync(model: model)

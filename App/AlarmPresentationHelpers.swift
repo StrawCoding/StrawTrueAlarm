@@ -1,16 +1,25 @@
 import SwiftUI
+import UIKit
 import StrawTrueAlarmCore
 
 extension AlarmSpec {
     var displayName: String { label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "鬧鐘") : label }
-    var soundTitle: String { importedSoundID == nil ? selectedTone.title : importedSoundName ?? String(localized: "匯入鈴聲") }
-    var timeText: String { String(format: "%02d:%02d", hour, minute) }
+    var soundTitle: String {
+        guard let id = importedSoundID else { return selectedTone.title }
+        let name = importedSoundName ?? String(localized: "匯入鈴聲")
+        return AlarmSoundLibrary.exists(id) ? name : String(localized: "\(name)（此裝置沒有，改用系統預設）")
+    }
+    /// Follows the system 12/24-hour setting, like every other time in the app.
+    var timeText: String {
+        let date = Calendar.current.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour, minute: minute)) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+    var minuteOfDay: Int { hour * 60 + minute }
     var repeatText: String {
         if let oneTimeDate { return isEnabled || oneTimeDate > Date() ? String(localized: "單次・") + oneTimeDate.formatted(.dateTime.month().day()) : String(localized: "單次") }
-        let weekdaysOnly: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
         if weekdays.isEmpty || weekdays.count == 7 { return String(localized: "每天") }
-        if weekdays == weekdaysOnly { return String(localized: "平日") }
-        if weekdays == [.saturday, .sunday] { return String(localized: "週末") }
+        if weekdays == .workdays { return String(localized: "平日") }
+        if weekdays == .weekend { return String(localized: "週末") }
         return orderedDays.filter { weekdays.contains($0) }.map { $0.shortLabel }.joined(separator: "、")
     }
     var orderedDays: [Weekday] { [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] }
@@ -22,7 +31,12 @@ extension Weekday {
     var shortLabel: String { [String(localized: "日"), String(localized: "一"), String(localized: "二"), String(localized: "三"), String(localized: "四"), String(localized: "五"), String(localized: "六")][rawValue - 1] }
 }
 enum AlarmTheme {
-    static let accent = Color(red: 1, green: 0.60, blue: 0.25)
+    /// Darker in light mode so small orange text and icons stay readable on white.
+    static let accent = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0.60, blue: 0.25, alpha: 1)
+            : UIColor(red: 0.72, green: 0.34, blue: 0.02, alpha: 1)
+    })
     static let panel = Color(uiColor: .secondarySystemGroupedBackground)
     static let background = Color(uiColor: .systemGroupedBackground)
 }

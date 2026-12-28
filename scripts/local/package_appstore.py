@@ -14,7 +14,7 @@ work = base / "sign"; shutil.rmtree(work, ignore_errors=True); work.mkdir(parent
 zipfile.ZipFile(base / "proj/xtool/StrawTrueAlarm.ipa").extractall(work)
 app = work / "Payload/StrawTrueAlarm.app"; appex = app / "PlugIns/StrawAlarmActivity.appex"
 
-# Asset catalog from xtool 2's actool emulation
+# Asset catalog compiled by Apple's actool (.github/workflows/actool-car.yml)
 car = base / "car"
 for f in car.iterdir():
     if f.name == "Assets.car" or f.suffix == ".png": shutil.copy(f, app / f.name)
@@ -33,11 +33,8 @@ for bundle in (app, appex):
     p.write_bytes(plistlib.dumps(d, fmt=plistlib.FMT_BINARY))
     shutil.rmtree(bundle / "_CodeSignature", ignore_errors=True)
 
-# UserDefaults is a "required reason" API
-(app / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps({
-    "NSPrivacyTracking": False, "NSPrivacyTrackingDomains": [], "NSPrivacyCollectedDataTypes": [],
-    "NSPrivacyAccessedAPITypes": [{"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
-                                   "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}]}))
+# the same privacy manifest the Xcode builds bundle
+shutil.copy(Path(__file__).resolve().parents[2] / "App/PrivacyInfo.xcprivacy", app / "PrivacyInfo.xcprivacy")
 
 ents = []
 for bundle, prof, scope in [(app, "StrawTrueAlarm_AppStore", ""), (appex, "StrawAlarmActivity_AppStore", "PlugIns/StrawAlarmActivity.appex:")]:
