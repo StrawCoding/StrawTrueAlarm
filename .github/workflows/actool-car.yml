@@ -1,0 +1,31 @@
+name: actool-car
+
+# Compile the asset catalog with Apple's actool for the Linux (xtool) release build.
+on:
+  push:
+    branches: [ci/actool-car]
+
+permissions:
+  contents: read
+
+jobs:
+  car:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile asset catalog
+        run: |
+          set -euo pipefail
+          cp design/AppIcon-1024.png App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          mkdir car
+          xcrun actool App/Assets.xcassets --compile car --platform iphoneos \
+            --minimum-deployment-target 17.0 --target-device iphone --app-icon AppIcon \
+            --output-partial-info-plist car/partial.plist
+          test -s car/Assets.car
+          xcrun assetutil --info car/Assets.car | tee car/assetutil.json
+          xcodebuild -version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car
+          path: car
