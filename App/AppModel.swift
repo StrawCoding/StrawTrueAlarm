@@ -410,8 +410,11 @@ final class AppModel: ObservableObject {
                 failures.append("\(desired.displayName)：\(error.localizedDescription)")
             }
         }
-        groups = merged.groups
-        persistGroups()
+        // Assigning an unchanged list still publishes, which would start another sync forever.
+        if groups.sorted() != merged.groups {
+            groups = merged.groups
+            persistGroups()
+        }
         do { try store.save(alarms) }
         catch {
             report(String(localized: "儲存失敗：\(error.localizedDescription)", table: "Errors"), error: true)
